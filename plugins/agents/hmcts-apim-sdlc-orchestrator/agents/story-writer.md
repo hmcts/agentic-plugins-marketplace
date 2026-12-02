@@ -130,7 +130,7 @@ Response: [primary success code + shape]
 - [ ] CodeQL scan introduces no new Critical/High findings
 - [ ] No secrets detected by gitleaks
 - [ ] `CJSCPPUID` header propagated on all backend calls
-- [ ] `X-Correlation-Id` handled by TracingFilter
+- [ ] `X-Correlation-Id` read, echoed and forwarded on every backend call (correlation ID standard)
 - [ ] Code reviewed and approved (human gate)
 - [ ] Deployed to and verified on dev environment
 

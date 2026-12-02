@@ -107,7 +107,9 @@ before the controller test — no mocking gaps.
 - Use `UriComponentsBuilder` to build URLs — no string concatenation
 
 **TracingFilter:**
-- Do not replace or bypass `TracingFilter` — it is already wired; do not duplicate MDC logic
+- Do not bypass `TracingFilter` or duplicate its MDC logic
+- If the repo's filter reads `traceId`/`spanId`, or an outbound interceptor isn't registered, migrate it with the `correlation-id-tracing` skill rather than working around it
+- Any new `RestClient`/`RestTemplate`/`WebClient` must have `OutboundTracingInterceptor` registered
 
 **Feature toggle rules (T1–T5 from `context/service-shared.md`):**
 - `@Value` toggle fields only in orchestrating services

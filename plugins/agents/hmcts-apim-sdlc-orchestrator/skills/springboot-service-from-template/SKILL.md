@@ -308,7 +308,9 @@ curl -i http://localhost:8082/actuator/health/readiness
 curl -i http://localhost:8082/
 ```
 
-Confirm stdout is JSON-parseable with `correlationId`/`requestId` in MDC.
+Confirm stdout is JSON-parseable with `X-Correlation-Id`/`requestId` in MDC. The template has no
+tracing classes: if the new repo has no `TracingFilter` and `OutboundTracingInterceptor`, run the
+`correlation-id-tracing` skill to add them before the first feature.
 
 ### Step 15 — ADR any deviation
 

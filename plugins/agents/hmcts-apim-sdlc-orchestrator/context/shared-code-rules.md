@@ -155,7 +155,7 @@ Keep replies extremely concise. No filler.
 - Log non sensitive volatile environment variables at app startup to assist debugging unexpected behaviours
 - Log entry points to endpoints - To ensure we can trace inbound calls if required
 - Use TracingFilter to propagate X-Correlation-Id
-- Use OutboundTracingInterceptor to add X-Correlation-Id on outbound client api calls
+- Use OutboundTracingInterceptor to add X-Correlation-Id on outbound client api calls, registered on every client bean (see the correlation ID standard in `service-shared.md`)
 - Log outgoing client api calls - they are increased risk of failure
 - Log outgoing interactions with other services such as Azure service
 - Better to add logging prior to production issues rather than struggle to diagnose tricky production issues with little information
@@ -257,21 +257,21 @@ Every `api-cp-*` spec must declare the same `ErrorResponse` schema (`error`, `me
 ## Standard Integration Test Suite (stateless-proxy `service-cp-*`)
 
 Every stateless-proxy `service-cp-*` must have these under `src/test/java/.../integration/` on
-day one, mirroring the working pattern already in `service-cp-crime-prosecution-case-details`
-and `service-cp-refdata-courthearing-courthouses` — not added later once a regression in tracing
-or logging goes unnoticed for lack of a test:
+day one — not added later once a regression in tracing or logging goes unnoticed for lack of a
+test. When copying from a sibling repo, pick one that passes the `correlation-id-tracing` audit;
+don't assume a sibling is a good model:
 
 | File | Verifies |
 |---|---|
 | `IntegrationTestBase` (abstract) | `@SpringBootTest @AutoConfigureMockMvc`, exposes `appProperties` and `mockMvc` to subclasses |
 | `SpringLoggingIntegrationTest` | the JSON log line shape (`timestamp`, `logger_name`, `thread_name`, `level`, `message`, MDC fields) under a real Spring context, not just the plain-JUnit logging test |
-| `TracingIntegrationTest` | `TracingFilter` propagates `traceId`/`spanId` from request headers to MDC and response headers, against whichever controller logs on receipt — **adapt the target endpoint to what the repo actually has**: don't port the literal `mockMvc.perform(get("/"))` against a `RootController` if the repo has no `RootController` (several `service-cp-*` repos don't) |
+| `TracingIntegrationTest` | `X-Correlation-Id` is echoed when sent, generated when missing or blank, present in the log line, and sent on the outbound call to the backend stub — no conditional assertions (rule CT8 of the correlation ID standard). Run it against whichever controller logs on receipt — **adapt the target endpoint to what the repo actually has**: don't port the literal `mockMvc.perform(get("/"))` against a `RootController` if the repo has no `RootController` (several `service-cp-*` repos don't) |
 | `<Controller>IntegrationTest` | the real controller→service→client→`RestClient` stack against an in-process `WireMockServer` (port matching `CP_BACKEND_URL`'s default, typically 8081) — happy path, and a 404 from each upstream hop |
 
 `TracingFilter` (`filters/tracing/TracingFilter.java`, `@Component extends OncePerRequestFilter`)
 is a prerequisite — `TracingIntegrationTest` verifies a filter that must already exist. If a repo
-is missing it (check before assuming it's there), port it alongside these tests; it's the same
-class across every sibling repo.
+is missing it, or its filter reads `traceId`/`spanId` instead of `X-Correlation-Id`, run the
+`correlation-id-tracing` skill to add or migrate it alongside these tests.
 
 `org.wiremock:wiremock-standalone` is the test dependency (`testImplementation`) — check the
 repo's actual Jackson generation (`com.fasterxml.jackson.*` vs `tools.jackson.*`, Jackson 2 vs 3)
