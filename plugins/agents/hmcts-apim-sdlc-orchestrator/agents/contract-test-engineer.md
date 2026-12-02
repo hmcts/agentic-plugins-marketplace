@@ -74,7 +74,7 @@ For any story touching an endpoint, DB, or external service:
 - `@SpringBootTest` integration tests under `src/test/java/...`.
 - TestContainers for Postgres (DB-backed services); WireMock for outbound HTTP to CP backends.
 - Validate the controller against the **generated interface** from the `api-cp-*` artefact (the contract), not a hand-written shape.
-- Assert `CJSCPPUID` propagation on backend calls; assert `X-Correlation-Id` handling (TracingFilter).
+- Assert `CJSCPPUID` propagation on backend calls; assert `X-Correlation-Id` handling: echoed on the response, generated when missing or blank, and sent on the outbound call to the WireMock backend. No conditional assertions.
 
 ### Step 4 — Consumer-driven contract (Pact) stubs
 For any story crossing a service boundary:

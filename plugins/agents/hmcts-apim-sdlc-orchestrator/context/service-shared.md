@@ -182,13 +182,23 @@ problem.
 - Port: `4550` (override via `SERVER_PORT` env var)
 - Backend URLs injected via `AppPropertiesBackend` — never hardcode in clients
 
-## TracingFilter Standard
+## Correlation ID Standard
 
-All services implement `TracingFilter extends OncePerRequestFilter`:
-- Reads `X-Correlation-Id` from inbound request; generates a UUID if absent
-- Sets `X-Correlation-Id` on MDC and on the response
-- Skips actuator and root (`/`) paths
-- Cleans up MDC in `finally` block (prevents MDC leaks between requests)
+The full rule set (CT1–CT12) is `skills/correlation-id-tracing/knowledge/tracing-standard.md`;
+audit or fix a repo against it with the `correlation-id-tracing` skill. In short:
+
+- `X-Correlation-Id` is the only tracing header. APIM sets it when the caller sends none, so it
+  is optional for consumers. Custom `traceId` / `spanId` request headers are legacy.
+- `TracingFilter extends OncePerRequestFilter` runs before any authentication filter, reads it,
+  generates a UUID if it is missing **or blank**, and puts that one value on MDC (key
+  `X-Correlation-Id`) and on the response. It skips actuator and `/`, and removes it from MDC in
+  `finally`.
+- `OutboundTracingInterceptor` adds it to every outbound call and is **registered on every**
+  `RestClient` / `RestTemplate` / `WebClient` the clients use, built from Spring's injected
+  builder so `traceparent` still propagates. It never sends an empty value.
+- Spring's own `traceId`/`spanId` MDC fields (Micrometer) are separate and stay as they are.
+- Messages carry it as a string property; consumers restore it to MDC.
+- Tests assert response, log field and outbound header with no conditional assertions.
 
 ## Observability
 

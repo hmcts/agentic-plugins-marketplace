@@ -57,8 +57,9 @@ Do not silently drop failed messages. Configure dead-letter handling for every s
 Failed messages that exhaust delivery attempts land in the DLQ; they must be monitored.
 
 **Correlation propagation:**
-Emit the `correlationId` (from MDC) into message application properties on every outbound
-Service Bus message so downstream services can link traces.
+Emit the `X-Correlation-Id` value (from MDC) as a string application property on every outbound
+Service Bus message, and restore it into MDC in the processor before handling the message. Don't
+parse it as a UUID: a caller-supplied ID may not be one (rule CT7 of the correlation ID standard).
 
 **Tuning (in Helm, not code):**
 Consumer concurrency, max-delivery-count, lock duration, and prefetch are configured in Helm

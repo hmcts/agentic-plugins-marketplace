@@ -29,7 +29,7 @@ Populated on every request by the service's filter chain:
 
 | Field | Source | Notes |
 |---|---|---|
-| `correlationId` | Inbound `X-Correlation-Id`; generated UUID if absent | Propagated on all outbound calls |
+| `X-Correlation-Id` | Inbound `X-Correlation-Id`; generated UUID if missing or blank | Propagated on all outbound calls and messages (correlation ID standard in `service-shared.md`) |
 | `requestId` | Per-request identifier | Unique even when correlation ID spans a saga |
 | `CLIENT_ID` | JWT claim via `ClientIdResolutionFilter` | Mandatory for all DB-backed services |
 
@@ -75,6 +75,6 @@ App Insights agent enriches the JSON with trace context from OpenTelemetry.
 
 1. `./gradlew bootRun` or `docker compose up` — hit a logged endpoint
 2. Inspect stdout: each line must be valid JSON parseable by `jq`
-3. Confirm `correlationId` and `requestId` appear in the MDC block
+3. Confirm `X-Correlation-Id` and `requestId` appear in the MDC block
 4. Confirm `CLIENT_ID` appears for DB-backed services
 5. Run a failing scenario — confirm `exception` field has the full stack trace and nothing sensitive

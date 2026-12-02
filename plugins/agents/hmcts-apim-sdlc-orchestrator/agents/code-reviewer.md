@@ -99,7 +99,10 @@ Per `context/service-shared.md` — Controller → Manager (if present) → Serv
 
 #### E. Tracing and MDC
 
-- [ ] `TracingFilter` (`OncePerRequestFilter`) present — reads/generates `X-Correlation-Id`; sets on MDC and response; skips actuator and `/`; cleans up in `finally`
+- [ ] `TracingFilter` (`OncePerRequestFilter`) present — reads `X-Correlation-Id` only (no `traceId`/`spanId`); generates one when missing **or blank**; sets on MDC and response; skips actuator and `/`; cleans up in `finally`
+- [ ] `OutboundTracingInterceptor` registered on every `RestClient`/`RestTemplate`/`WebClient` the clients use, built from Spring's injected builder — an interceptor class that isn't registered doesn't count; no client built with `RestClient.create()`/`new RestTemplate()` that bypasses it
+- [ ] Tracing tests assert without conditions (no `if (header != null)` around assertions) and verify the outbound header on the backend stub
+- [ ] For a new or changed filter, client or message path, run the `correlation-id-tracing` skill and include its report
 - [ ] MDC not cleared before the end of the request lifecycle
 - [ ] No MDC leaks between requests (finally block)
 

@@ -72,6 +72,7 @@ One-time service lifecycle skills (run once per repo, not per feature):
 | `wire-service-deployment` | After Azure provisioning and `cp-vp-aks-deploy` registration — wires `deploy-dev` and `deploy-sit` CI jobs, then chains to `exclude-db-from-priming-clear` if the service owns a database |
 | `exclude-db-from-priming-clear` | Chained from `wire-service-deployment` for new services with a dedicated database, or run standalone to remediate an existing service after a priming data-loss incident |
 | `entra-token-validation` | When adding, auditing or fixing Entra JWT token validation — scored conformance report against the estate standard, then applies the code fixes. `amp-security` hands off to it for Lens 1 |
+| `correlation-id-tracing` | When adding, auditing or fixing `X-Correlation-Id` tracing — PASS/FAIL report against rules CT1–CT12, then applies the code fixes. `code-reviewer` and `implementation` hand off to it; `springboot-service-from-template` runs it for a new service |
 
 ## Pipelines (run stages in order; halt at every human gate)
 
