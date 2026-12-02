@@ -69,4 +69,5 @@ The default is the sbox sandbox app, so a local grant works before Flux is set.
 - Title: `AMP-<n>: add <code> to the catalogue`
 - Body: the row and why each value; why this migration version; the default app id and its
   external-entra-id PR; the test changes; How to test (`./gradlew check`, `GET /catalogue`,
-  `GET /products` shows `resourceAppId`). Link the paired web-api-marketplace PR.
+  `GET /catalogue/<code>` shows `resourceAppId`). The website lists the API from this row, so
+  there is no paired web-api-marketplace PR.

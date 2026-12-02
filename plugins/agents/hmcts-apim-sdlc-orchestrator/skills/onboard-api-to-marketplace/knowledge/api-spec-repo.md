@@ -15,11 +15,29 @@ import), #29 (prod).
 ```bash
 gh variable list --repo "hmcts/$SPEC_REPO" --json name --jq '.[].name' | sort
 ```
-Must contain, for each `<ENV>` (upper case) being added: `AZURE_CLIENT_ID_<ENV>`,
-`AZURE_SUBSCRIPTION_<ENV>`, `AZURE_SUBSCRIPTION_ID_<ENV>`. If any is missing, **stop**: the
-workflow builds its matrix from the tfvars filenames, so adding the file without the variables
-breaks the pipeline. Tell the user to set them and to make sure the repo is trusted by the DTS AMp
-identities in `hmcts/azure-github-federation-config`.
+First find which variables each environment really uses, by reading the Terraform workflows:
+```bash
+for w in $(gh api "repos/hmcts/$SPEC_REPO/contents/.github/workflows" --jq '.[].name' | grep -i terraform); do
+  gh api "repos/hmcts/$SPEC_REPO/contents/.github/workflows/$w" --jq .content | base64 -d \
+    | grep -oE 'vars\.[A-Z0-9_]+|[A-Z][A-Z0-9_]*_\$\{[a-z_]+\}' | sort -u | sed "s/^/$w: /"
+done
+```
+Two forms appear: fixed names (`vars.AZURE_CLIENT_ID_PROD`, e.g. in `terraform-release.yaml`) and
+names built per tfvars file (`"AZURE_SUBSCRIPTION_${env_upper}"` in `terraform-infra.yaml`, where
+`env_upper` is the tfvars filename in upper case). For the second form, substitute each
+environment being added.
+Usually `AZURE_CLIENT_ID_<ENV>`, `AZURE_SUBSCRIPTION_<ENV>` and `AZURE_SUBSCRIPTION_ID_<ENV>`
+(prod may also use `TFSTATE_STORAGE_ACCOUNT_PROD`, and may run from a release workflow).
+
+`gh variable list --repo` shows **repo-level variables only**. Variables can also come from the
+org or a GitHub environment, which it doesn't show. For example api-cp-crime-defendant-details
+has `prod.tfvars` and a release workflow reading `vars.AZURE_*_PROD`, but no `*_PROD` repo variables.
+
+So a variable missing from the list is a **question, not a stop**: tell the user which ones you
+couldn't see and ask them to confirm each is set (repo, org or environment) and that the repo is
+trusted by the DTS AMp identities in `hmcts/azure-github-federation-config`. Stop only if they say
+one is not set: the workflow builds its matrix from the tfvars filenames, so adding the file
+without its variables breaks the pipeline.
 
 ## Detect
 ```bash

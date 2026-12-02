@@ -229,6 +229,10 @@ product and granted on `amp-api-try-<code>` (B4). Access to the real API is requ
 The website reads the amp-catalog feed, filtered by `catalogue.listedApis`, so a new API also needs
 its repository name there and its short code in `applications.shortCodes` in `hmcts/web-api-marketplace`.
 
+> **Out of date (skill note, Dec 2026).** web-api-marketplace commit 54df5e9 (6 Nov 2026) removed
+> `listedApis` and `shortCodes`; the website now reads the catalogue from service-api-marketplace's
+> `/catalogue`. No web-api-marketplace change is needed — see `web-api-marketplace.md`.
+
 ## A6. Add the API to the Bruno collection
 Repo: `hmcts/amp-bruno-collection` — a folder named for the short code in the producer's collection,
 with a `folder.bru` whose docs block says what the API is and what credentials it needs.
@@ -367,7 +371,7 @@ See `environments.md` for the environment table.
 | A3 | shared-platform-services-infra, if agreed | The private network path between the tenants | Any call reaching the producer |
 | A2 | API spec repository | APIM product, API, policy pinning A1's audience, description | Any call |
 | A5, B5 | service-api-marketplace | `marketplace_api` row, pointed at Try It Now | Self-service |
-| A5 | web-api-marketplace | `listedApis` and `shortCodes` | The website listing |
+| A5 | web-api-marketplace | `listedApis` and `shortCodes` — **no longer needed** (skill note: see A5) | The website listing |
 | B4 | cnp-flux-config | `AUTH_AUDIENCE_<CODE>`, `ENTRA_RESOURCE_APP_ID_<CODE>` | B2 merging; any sandbox token working |
 | B2, B3 | amp-try-it-now | Registry, scenarios, contract; sandbox product and API | Gateway access to the sandbox |
 | A6, B6 | amp-bruno-collection | The API's and the sandbox's requests | Nothing |

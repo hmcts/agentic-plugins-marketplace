@@ -13,8 +13,14 @@ ask the user (past practice: separate PR).
 ## Detect (idempotency)
 ```bash
 for t in sbox stg prod; do
-  gh api "repos/hmcts/external-entra-id/contents/tenants/$t/config/apps.yaml?ref=main" --jq .content \
-    | base64 -d | grep -q "name: \"amp-api-try-$CODE_L\"" && echo "$t DONE" || echo "$t TODO"
+  f=$(gh api "repos/hmcts/external-entra-id/contents/tenants/$t/config/apps.yaml?ref=main" --jq .content | base64 -d)
+  # Match the application declarations only ("- name:"), not "resource_app_name:" grants.
+  api=$(echo "$f" | grep -cE "^\s*- name: \"amp-api-$CODE_L\"$")
+  try=$(echo "$f" | grep -cE "^\s*- name: \"amp-api-try-$CODE_L\"$")
+  echo "$t apps: amp-api=$api amp-api-try=$try"      # DONE when both are 1
+  if [ "$t" != prod ]; then                           # prod has no test client
+    echo "$f" | grep -cE "^\s*- resource_app_name: \"amp-api(-try)?-$CODE_L\"$" | sed "s/^/$t test-client grants: /"   # DONE when 2
+  fi
 done
 gh pr list --repo hmcts/external-entra-id --head "onboard/$CODE_L-entra" --state all
 ```

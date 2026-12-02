@@ -1,33 +1,25 @@
-# Recipe: hmcts/web-api-marketplace (A5)
+# Recipe: hmcts/web-api-marketplace (A5) — no PR needed
 
-Default branch: `master`. Examples: #205 (pcd), #212 (dl).
+Default branch: `master`.
 
-## File
-`config/default.json` only.
+**There is nothing to change in this repo.** The onboarding manual (A5) and the older pcd/dl PRs
+(#205, #212) added the API to `catalogue.listedApis` and `applications.shortCodes` in
+`config/default.json`. Commit 54df5e9 ("Read the API catalogue from the marketplace backend",
+6 Nov 2026) removed both: the website now reads the catalogue from service-api-marketplace's
+`/catalogue` and `/catalogue/{shortCode}`, and catalogue pages live at `/api-catalogue/<short code>`.
 
-## Detect
+So the website lists an API as soon as service-api-marketplace serves it, which needs:
+- the `marketplace_api` row with `listed = true` (Step 7), and
+- the API published on that environment's developer portal (A2 applied, product visible to `guests`).
+
+## Check (read-only, before reporting A5 done)
+Confirm the config really has no catalogue list, in case it comes back:
 ```bash
 gh api "repos/hmcts/web-api-marketplace/contents/config/default.json?ref=master" --jq .content \
-  | base64 -d | python3 -c 'import json,os,sys; c=json.load(sys.stdin); r=os.environ["SPEC_REPO"]; print("DONE" if r in c["catalogue"]["listedApis"] else "TODO")'
+  | base64 -d | grep -qE '"listedApis"|"shortCodes"' && echo "LIST IS BACK — read the file and ask the user" || echo "NO WEB CHANGE NEEDED"
 ```
+If the list is back, stop and ask the user how the website lists APIs now; don't guess.
 
-## Change
-Edit with Python's `json` module, preserving key order and the file's indentation (check whether
-it is 2 spaces), then assert the diff is exactly two added lines.
-
-```json
-"catalogue": { "listedApis": [ …, "<spec repo name>" ] },
-…
-"shortCodes": { …, "<spec repo name>": "<code>" }
-```
-
-The repo name must match the amp-catalog `apis.json` entry and the service's `catalogue_name`.
-Check where `shortCodes` sits (the manual calls it `applications.shortCodes`) and follow the file.
-
-## Validate
-`yarn install --frozen-lockfile && yarn test:unit` (and `yarn jest -c jest.routes.config.js` if present).
-
-## PR
-- Branch: `onboard/<code>-listing`
-- Title: `AMP-<n>: list <code> in the catalogue`
-- Body: what was added, that it pairs with the service-api-marketplace PR (link), How to test.
+## Verify after deploy
+Open `https://<marketplace web host>/api-catalogue/<code>`; it should show the title and the spec's
+`info.description`.

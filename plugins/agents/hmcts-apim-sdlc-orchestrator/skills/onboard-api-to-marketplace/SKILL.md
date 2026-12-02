@@ -5,7 +5,7 @@ description: >
   in sbox, preview, demo and prod. Follows the AMP onboarding manual (Part A: A1–A6 the API,
   Part B: B1–B6 the sandbox): runs the pre-onboarding checklist, then raises the pull requests in
   order across external-entra-id, the API's spec repository, cnp-flux-config,
-  service-api-marketplace, web-api-marketplace, amp-try-it-now and amp-bruno-collection, and
+  service-api-marketplace, amp-try-it-now and amp-bruno-collection, and
   writes the producer team's hand-off. Resumable and idempotent: re-run with the same short code
   to see what is done and raise the next PRs. Use when someone asks to "onboard an API", "add an
   API to the marketplace", "add <code> to Try It Now" or "promote <code> to prod".
@@ -25,7 +25,8 @@ directories (demo/stg ids come from the apply log, see Step 3); Python 3.
 
 ## Background
 Read `knowledge/onboarding-manual.md` (resolve relative to this SKILL.md) before Step 1. It is the
-source of truth; this skill only automates it. Environment facts are in `knowledge/environments.md`,
+source of truth; this skill only automates it. Where the repos have moved on since the manual was
+written, the manual carries a marked "skill note" and the recipe says what to do instead. Environment facts are in `knowledge/environments.md`,
 per-repo recipes in `knowledge/<repo>.md`, failure diagnosis in `knowledge/troubleshooting.md`.
 
 Two rules cost the most when found late:
@@ -62,7 +63,6 @@ Print:
 | A3 | producer | hand-off sent? (ask) | … | … | … |
 | B4 | cnp-flux-config | … | n/a | … | … |
 | A5/B5 | service-api-marketplace | once | | | |
-| A5 | web-api-marketplace | once | | | |
 | B2/B3 | amp-try-it-now | … | n/a | … | … |
 | admin import | spec repo / amp-try-it-now | … | … | … | … |
 | A6/B6 | amp-bruno-collection | … | … | … | … |
@@ -125,10 +125,12 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
   `amp-api-<code>` id, as a bare GUID.
 - `service_host = "<host>"`, `service_path = "/<code>"`; confirm `apis.tf` composes `https://<host>/<code>`.
 - `apis.tf` passes `api_description = try(local.api_specs[each.key].info.description, null)`.
-- Before adding an environment, `gh variable list --repo hmcts/<spec repo>` must show
-  `AZURE_CLIENT_ID_<ENV>`, `AZURE_SUBSCRIPTION_<ENV>` and `AZURE_SUBSCRIPTION_ID_<ENV>`. If any is
-  missing, stop: tell the user to set them and to check that `hmcts/azure-github-federation-config`
-  trusts the repo.
+- Before adding an environment, read the repo's Terraform workflows to see which variables that
+  environment uses (usually `AZURE_CLIENT_ID_<ENV>`, `AZURE_SUBSCRIPTION_<ENV>`,
+  `AZURE_SUBSCRIPTION_ID_<ENV>`), then look for them with `gh variable list --repo hmcts/<spec repo>`.
+  Variables can also be set at org level, which that command cannot see, so a missing variable is
+  a **question, not a stop**: ask the user to confirm it exists (repo or org) and that
+  `hmcts/azure-github-federation-config` trusts the repo. Stop only if they say it does not.
 - `terraform fmt -check -recursive infrastructure`.
 
 ## Step 5 — Producer hand-off (A3)
@@ -153,17 +155,17 @@ preview), set both of these to the **B1** (`amp-api-try-<code>`) id for that dir
 First check that the environment already has `AUTH_KEY_SOURCE: "ENTRA"` and `AUTH_TENANT_ID`; if
 not, stop and report. This PR must merge before Step 8.
 
-## Step 7 — Marketplace row and website listing (A5, B5)
-Recipes: `knowledge/service-api-marketplace.md`, `knowledge/web-api-marketplace.md`. Two PRs,
-linked to each other, that can merge at any time:
+## Step 7 — Marketplace row (A5, B5)
+Recipe: `knowledge/service-api-marketplace.md`. One PR, which can merge at any time:
 - **service-api-marketplace**: a Flyway `V1.0NN__add_<code>.sql` inserting the `marketplace_api`
   row (`product_id` and `try_it_now_product_id` = `try-it-now-<product id>`,
   `gateway_path` = `amp/try/<code>`, `role` = `app.read`, `apim_api_name`, domain, platform).
   Choose NN above every version on master **and** in open PRs, because aat shares one database;
   gaps are fine. Add `entra.resource-app-ids.<code>` and `apim.try-it-now-apis.<code>` to
   `application.yaml` and update the catalogue and product test expectations. Run `./gradlew check`.
-- **web-api-marketplace**: add the spec repo name to `catalogue.listedApis` and `<repo>: <code>` to
-  `shortCodes` in `config/default.json`. Run `yarn test:unit`.
+- **web-api-marketplace: no PR.** The website reads the catalogue from service-api-marketplace's
+  `/catalogue` (since web-api-marketplace 54df5e9, 6 Nov 2026), so the manual's `listedApis` /
+  `shortCodes` change no longer exists. See `knowledge/web-api-marketplace.md` for the check.
 
 ## Step 8 — Try It Now registry and APIM (B2, B3)
 Recipe: `knowledge/amp-try-it-now.md`. Run this only when Step 6 is on the default branch for every
