@@ -1,0 +1,237 @@
+---
+name: onboard-api-to-marketplace
+description: >
+  Onboard any producer's API onto the HMCTS API Marketplace and give it a Try It Now sandbox,
+  in sbox, preview, demo and prod. Follows the AMP onboarding manual (Part A: A1–A6 the API,
+  Part B: B1–B6 the sandbox): runs the pre-onboarding checklist, then raises the pull requests in
+  order across external-entra-id, the API's spec repository, cnp-flux-config,
+  service-api-marketplace, amp-try-it-now and amp-bruno-collection, and
+  writes the producer team's hand-off. Resumable and idempotent: re-run with the same short code
+  to see what is done and raise the next PRs. Use when someone asks to "onboard an API", "add an
+  API to the marketplace", "add <code> to Try It Now" or "promote <code> to prod".
+---
+
+# Skill: Onboard an API to the Marketplace and Try It Now
+
+## When to invoke
+- A producer's API is ready for the marketplace (checklist in Step 2) and has no short code yet.
+- Re-run with an existing short code to continue: after an apply, after a merge, or to add an
+  environment (e.g. prod).
+
+Invocation command: `/onboard-api-to-marketplace`
+
+Needs: `gh` with write access to the hmcts repos named below; `az` signed in to the sbox and prod
+directories (demo/stg ids come from the apply log, see Step 3); Python 3.
+
+## Background
+Read `knowledge/onboarding-manual.md` (resolve relative to this SKILL.md) before Step 1. It is the
+source of truth; this skill only automates it. Where the repos have moved on since the manual was
+written, the manual carries a marked "skill note" and the recipe says what to do instead. Environment facts are in `knowledge/environments.md`,
+per-repo recipes in `knowledge/<repo>.md`, failure diagnosis in `knowledge/troubleshooting.md`.
+
+Two rules cost the most when found late:
+- **One Entra resource app per API, and a separate one for its sandbox** (`amp-api-<code>`,
+  `amp-api-try-<code>`), even if the spec repo pins a shared app today.
+- **Order.** Entra apps before anything that pins an audience; cnp-flux-config (B4) before
+  amp-try-it-now's registry (B2), or the Try It Now pod will not start.
+
+Already decided — apply without asking: own resource apps per API; the producer's service trusts
+the fronting marketplace directory and `amp-api-<code>`; backend path is `https://<host>/<code>`;
+Try It Now scenarios come from the spec's examples.
+
+| Environment | APIM instance | Entra directory (external-entra-id tenant) | Try It Now |
+|---|---|---|---|
+| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | yes |
+| preview | sps-api-mgmt-preview | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | no |
+| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | yes |
+| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | yes |
+
+---
+
+## Step 0 — Status (every run)
+Collect inputs if not already given in this conversation (Step 1). Then, for each row below, run
+the detection in that repo's knowledge file: a read of the default branch with
+`gh api "repos/hmcts/<repo>/contents/<path>?ref=<default>" --jq .content | base64 -d`, plus
+`gh pr list --repo hmcts/<repo> --head "onboard/<code>-<step>" --state all`.
+
+Print:
+
+| Step | Repo | sbox | preview | demo | prod |
+|---|---|---|---|---|---|
+| A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares sbox) | … | … |
+| A2 | <spec repo> | … | … | … | … |
+| A3 | producer | hand-off sent? (ask) | … | … | … |
+| B4 | cnp-flux-config | … | n/a | … | … |
+| A5/B5 | service-api-marketplace | once | | | |
+| B2/B3 | amp-try-it-now | … | n/a | … | … |
+| admin import | spec repo / amp-try-it-now | … | … | … | … |
+| A6/B6 | amp-bruno-collection | … | … | … | … |
+
+Then go to the first step whose prerequisites are met. Never redo a row marked done.
+
+---
+
+## Step 1 — Decisions and inputs
+Ask for these, then validate them. Re-validate at the top of every later step, because shell
+state does not persist between tool calls.
+
+| Input | Rule |
+|---|---|
+| short code `CODE_L` | `^[a-z]{2,6}$`; upper-case form `CODE_U` derived |
+| APIM product id | `^[a-z0-9-]{3,60}$`; sandbox product is `try-it-now-<product id>` |
+| backend host per env | hostname, no scheme or path; demo must be a non-live producer env |
+| environments | subset of `sbox preview demo prod` (default all) |
+| API title, spec repo (`hmcts/api-cp-*`), domain, platform, Jira key | non-empty; spec repo must exist (`gh repo view`) |
+
+Pass every value into scripts via `export` and read it with `os.environ` inside a quoted
+`<<'EOF'` heredoc. Never interpolate user input into code.
+
+## Step 2 — Pre-onboarding checklist (gate)
+1. Spec with varied examples → invoke the `openapi-spec-reviewer` skill against the spec repo. No Critical findings.
+2. Token validation in the service → if it is an HMCTS Spring Boot service, invoke the
+   `entra-token-validation` skill in its repo; otherwise ask the producer for evidence.
+3. Deployed in every producer environment → ask; optionally `curl` the health endpoint.
+4. OAuth 2.0 client credentials, bearer scheme on every operation → check the spec's `security`
+   and `components.securitySchemes`.
+5. Cleared for external exposure → run the eligibility check from the `publish-api-to-catalog` skill.
+6. Network path from APIM to each producer host agreed with the platform team → ask.
+
+Any failure: **stop**, list what the producer must fix, and do not raise any PR.
+
+## Step 3 — Entra apps and test-client grants (A1, B1, A4)
+Recipe: `knowledge/external-entra-id.md`. One PR covering the directories the chosen environments
+use (sbox for sbox and preview, stg for demo, prod for prod):
+- `amp-api-<code>` and `amp-api-try-<code>`, `app.read` app role, `allowed_member_types: ["Application"]`.
+- sbox and stg only: grants on both apps in `amp-test-external-client.custom_api_permissions`.
+- `make validate-config TENANT=<t>` for each tenant touched.
+
+Branch `onboard/<code>-entra`, title `AMP: register amp-api-<code> and amp-api-try-<code> (<tenants>)`.
+**Stop** until it is merged and applied.
+
+Then collect the client ids (A1 and B1 for each directory):
+- sbox, prod: `az login --tenant <id>` then
+  `az ad app list --display-name amp-api-<code> --query "[0].appId" -o tsv` (and the same for `amp-api-try-<code>`).
+- stg (demo): developers cannot sign in to this directory, so ask the user to paste the ids from
+  the external-entra-id apply log in Azure DevOps.
+
+Validate each against `^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`, echo them back in a table and
+get confirmation. Never write an unconfirmed id.
+
+## Step 4 — APIM registration of the API (A2)
+Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env>.tfvars` per environment:
+- Product `<product id>`; `subscription_required = true` on the product **and** the API; `guests`
+  in `product_access_control_groups`.
+- `entra_tenant_id` = the environment's directory; `entra_client_id` = that directory's
+  `amp-api-<code>` id, as a bare GUID.
+- `service_host = "<host>"`, `service_path = "/<code>"`; confirm `apis.tf` composes `https://<host>/<code>`.
+- `apis.tf` passes `api_description = try(local.api_specs[each.key].info.description, null)`.
+- Before adding an environment, read the repo's Terraform workflows to see which variables that
+  environment uses (usually `AZURE_CLIENT_ID_<ENV>`, `AZURE_SUBSCRIPTION_<ENV>`,
+  `AZURE_SUBSCRIPTION_ID_<ENV>`), then look for them with `gh variable list --repo hmcts/<spec repo>`.
+  Variables can also be set at org level, which that command cannot see, so a missing variable is
+  a **question, not a stop**: ask the user to confirm it exists (repo or org) and that
+  `hmcts/azure-github-federation-config` trusts the repo. Stop only if they say it does not.
+- `terraform fmt -check -recursive infrastructure`.
+
+## Step 5 — Producer hand-off (A3)
+Recipe: `knowledge/producer-handoff.md`. For each producer environment, write the three things the
+producer team must do:
+1. Route `/<code>` to the service.
+2. Token trust: `AUTH_MODE: ENFORCE`, `AUTH_TENANT_ID` = the fronting marketplace directory,
+   `AUTH_AUDIENCE` = its `amp-api-<code>` id, `AUTH_ROLES: "app.read"`.
+3. The network path agreed with the platform team.
+
+Print it for the user to send. If the producer is a CP service deployed from
+`hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. If the service currently trusts CP
+tokens (as dl and pcd do after cp-vp-aks-deploy #174/#181), point out that this conflicts with the
+manual and let the user decide. Never raise `shared-platform-services-infra` changes.
+
+## Step 6 — Flux audiences (B4)
+Recipe: `knowledge/cnp-flux-config.md`. For each Try It Now environment (sbox, demo, prod; not
+preview), set both of these to the **B1** (`amp-api-try-<code>`) id for that directory:
+- `AUTH_AUDIENCE_<CODE_U>` in `apps/amp/amp-try-it-now/<env>.yaml`
+- `ENTRA_RESOURCE_APP_ID_<CODE_U>` in `apps/amp/amp-marketplace/<env>.yaml`
+
+First check that the environment already has `AUTH_KEY_SOURCE: "ENTRA"` and `AUTH_TENANT_ID`; if
+not, stop and report. This PR must merge before Step 8.
+
+## Step 7 — Marketplace row (A5, B5)
+Recipe: `knowledge/service-api-marketplace.md`. One PR, which can merge at any time:
+- **service-api-marketplace**: a Flyway `V1.0NN__add_<code>.sql` inserting the `marketplace_api`
+  row (`product_id` and `try_it_now_product_id` = `try-it-now-<product id>`,
+  `gateway_path` = `amp/try/<code>`, `role` = `app.read`, `apim_api_name`, domain, platform).
+  Choose NN above every version on master **and** in open PRs, because aat shares one database;
+  gaps are fine. Add `entra.resource-app-ids.<code>` and `apim.try-it-now-apis.<code>` to
+  `application.yaml` and update the catalogue and product test expectations. Run `./gradlew check`.
+- **web-api-marketplace: no PR.** The website reads the catalogue from service-api-marketplace's
+  `/catalogue` (since web-api-marketplace 54df5e9, 6 Nov 2026), so the manual's `listedApis` /
+  `shortCodes` change no longer exists. See `knowledge/web-api-marketplace.md` for the check.
+
+## Step 8 — Try It Now registry and APIM (B2, B3)
+Recipe: `knowledge/amp-try-it-now.md`. Run this only when Step 6 is on the default branch for every
+Try It Now environment being added. One PR:
+- `src/main/resources/registry/apis.yaml` entry.
+- `fixtures/<code>.json` scenarios built from the spec's examples: active, restricted, 404 and
+  400, with synthetic references.
+- `contracts/<name>.openapi.yml` copied from a released tag, with its source header.
+- `EntraRealmConfigTest` updated.
+- In `apim/<env>.tfvars`:
+  - `apim_products.<code>` = `try-it-now-<product id>`
+  - `apis.<code>` with `path = "amp/try/<code>"`, `service_url = "https://amp-try-it-now.<env host>/<code>"`,
+    `entra_audience` = the **B1** id, `expose_paths = ["/scenarios"]`, `merge_spec_path`, a unique
+    `display_name` and `try_it_auth_headers = true`
+  - never set `name`
+- Scan the contract for `$ref`s outside `components.schemas` and `components.responses`; if there
+  are any, warn that the merge in `apis.tf` may not carry them.
+- Run `./gradlew check` and `terraform fmt -check -recursive apim`.
+
+## Step 9 — Administrators imports (A2, B3), after each first apply fails
+A new product's first apply fails with "already exists" on the administrators group. For each
+product and environment where that happened:
+1. Take the id from the error: `gh run view <id> --log-failed` for GitHub Actions, or ask the user
+   to paste it for Jenkins/ADO runs.
+2. Check that it starts with `/subscriptions/`.
+3. Add it to `imports.tf` (`administrators_product_group_ids["<code>"]["<apim instance>"]` in amp-try-it-now).
+
+One PR per repo, batching the environments that are ready.
+
+## Step 10 — Bruno collection (A6, B6)
+Recipe: `knowledge/amp-bruno-collection.md`. Once Step 3 has applied, add:
+- the `<code>` folder, with a `folder.bru` docs block
+- `cnp/try-it-now/<CODE_U>` requests: scenarios, token, gateway calls, and the 401/403 cases
+- `<code>`-prefixed variables in every environment file, and `.env.example` entries
+- assertions on response bodies, not just status codes
+
+Follow whatever naming is on the default branch at the time.
+
+## Step 11 — Verify end to end (read-only)
+For each environment, print the commands from the manual's "Verify end to end", with values filled in:
+1. `/scenarios` with a subscription key only
+2. mint a token
+3. decode it and check `aud`, `iss` and `roles`
+4. call `amp/try/<code>` and `amp/<code>`
+
+Check that the amp-try-it-now image tag includes the Step 8 merge commit. Map any failure through
+`knowledge/troubleshooting.md` to the step that owns it.
+
+---
+
+## Every PR
+1. Detect (Step 0). If the change is done or an open PR exists, report it and skip.
+2. `gh repo clone hmcts/<repo> /tmp/onboard-<repo>` (or fetch an existing clone), then
+   `git checkout -B onboard/<code>-<step> origin/HEAD`.
+3. Patch with a Python script that asserts each anchor occurs exactly once. If an assert fails,
+   **stop** and report; never patch blind.
+4. Run the repo's checks, show `git diff`, and ask the user to confirm.
+5. Commit, push, and `gh pr create` with What / Why / How to test, linking the PRs it depends on.
+6. Report the URL.
+
+## Rules
+- **Never merge, never approve, never act in the Azure portal.**
+- **Never write an id the user has not confirmed.** Validate every GUID and resource id.
+- **Prod is confirmed separately**, even when it was in the chosen environments.
+- **Never commit secrets.** Bruno secrets go only in `{{process.env.*}}`.
+- **No AI-attribution lines** in commits or PR bodies in target repos.
+- **Respect the order:** Step 3 before any audience; Step 6 merged before Step 8.
+- On a `gh` permission error, tell the user which repo failed and stop.
+- End every run with the status table, every PR URL, and what to wait for next.

@@ -1,0 +1,41 @@
+# Troubleshooting
+
+## Verify end to end — what each result means
+
+| Result | Body says | Cause | Owning step |
+|---|---|---|---|
+| 401 | `Access denied due to missing subscription key` / `invalid subscription key` | No key, or a key from another APIM instance. Not a token problem | — (consumer) |
+| 401 | `Missing CNP Authorization header.` | No token sent | — (consumer) |
+| 401 | `Your JWT token failed CNP validation!` | Wrong `aud`, `iss` or expired — decode it | A2 / B3 / B4 |
+| 401 from the producer | the service's own body | The gateway accepted the token but the service trusts another tenant or audience | A3 |
+| 403 | — | Valid token, no role | A4 |
+| 404 from APIM | `Resource not found` | Operation not registered | A2 / B3 |
+| 404 from the producer | the producer gateway's body | No `/<code>` route | A3 |
+| 404 from Try It Now | `No API is registered at this path` | Pods still run an image from before B2 | B2 (wait for Jenkins + Flux) |
+| 500 immediately | an activityId, no app body | APIM cannot resolve the producer host — DNS | A3 |
+| 500 after ~20 s | — | Routing or firewall between the tenants | A3 |
+
+For consumers: 401 and 403 are almost always theirs; 404 and 500 are almost always ours or the producer's.
+
+## What goes wrong
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A token with no `roles` and no error anywhere | The consumer has no grant on the app (A4). Entra returns 200; the API returns 403 | Add the grant; after it merges, mint a fresh token (propagation can take minutes) |
+| Every call 401s and the token looks fine | `iss` is `sts.windows.net` — a v1 token | The app must request v2 tokens (module default) |
+| APIM accepts the token but the producer answers 401 | The service still trusts another tenant or audience | A3 token trust |
+| A sandbox client is refused in demo | Each directory has its own resource apps | Expected: use the demo directory's client |
+| A marketplace-registered consumer cannot call Try It Now | `ENTRA_RESOURCE_APP_ID_<CODE>` names the API's app instead of `amp-api-try-<code>` | B4: set it to the B1 id |
+| The Try It Now pod will not start | A registered API has no `AUTH_AUDIENCE_<CODE>` in the ENTRA realm — B2 merged before B4 | Merge B4, or revert B2 |
+| Try It Now answers 404 `No API is registered at this path` | Pods run an image from before B2 | Check the Jenkins master build and the image tag |
+| The Try It Now gateway 401s every token in a new environment | The pod still runs `SELF_ISSUED` | Switch it to `ENTRA` (B4) before the APIM apply |
+| The developer portal shows no APIs | Product not visible to `guests`, or the portal was never published in that env | A2: add `guests`; publish the portal |
+| The catalogue page has no description | `api_description` not passed in A2, so each apply blanks it | A2: pass `api_description` in `apis.tf` |
+| First apply of a new product fails with "already exists" | APIM auto-attaches the administrators group | Add the id to `imports.tf`, apply again (Step 9) |
+| APIM import fails `400 ValidationError` on `$ref` | The merged contract references components the merge doesn't carry (amp-try-it-now #37 fixed `responses`) | Extend the merge in `apim/apis.tf` |
+| APIM apply fails on duplicate display name | Two APIs share a `display_name` (amp-try-it-now #43) | Make `display_name` unique |
+| Prod marketplace grant gives tokens the gateway rejects | `ENTRA_RESOURCE_APP_ID_<CODE>` doesn't match the audience in the live `try-it-now-<code>` policy (cnp-flux-config #49211) | Read `aud` from the live policy and match it |
+| Flyway fails or skips the migration in aat | Version already used by another PR's preview in the shared aat DB | Pick a higher version; gaps are fine |
+| `terraform fmt -check` fails after deleting a comment | Removing a comment or blank line merges alignment groups | Re-align every `=` |
+| `host`/`dig` say NXDOMAIN while `curl` works | They bypass macOS split DNS | Test with `curl` |
+| `AADSTS7000215` minting a test token | Client secret older than its `secret_validity` | Read the rotated secret from the Key Vault |
