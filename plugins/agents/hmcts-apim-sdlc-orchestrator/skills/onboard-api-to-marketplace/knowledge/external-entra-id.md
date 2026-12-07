@@ -70,7 +70,7 @@ make validate-config TENANT=prod
 
 ## PR
 - Branch: `onboard/<code>-entra` (prod alone: `onboard/<code>-entra-prod`)
-- Title: `AMP: register amp-api-<code> and amp-api-try-<code> in <sbox, demo[, prod]>`
+- Title: `AMP: register amp-api-<code> and amp-api-try-<code> in <sbox, stg[, prod]>`
 - Body:
   ```
   Registers the Entra resource apps for <API title> (<code>): amp-api-<code> for the API (A1) and

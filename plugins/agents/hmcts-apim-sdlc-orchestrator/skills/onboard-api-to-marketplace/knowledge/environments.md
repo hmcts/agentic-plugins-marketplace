@@ -3,13 +3,15 @@
 | Environment | APIM instance | Resource group | Azure subscription | Entra directory (external-entra-id tenant) | Try It Now | Producer environment behind it |
 |---|---|---|---|---|---|---|
 | sbox | `sps-api-mgmt-sbox` | `rg-sps-platform-sbox` | DTS-SPS-SBOX | sandbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` (`tenants/sbox`) | yes | A non-live environment, agreed with the producer |
-| preview | `sps-api-mgmt-preview` | `rg-sps-platform-preview` | DTS-SPS-PREVIEW | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` (`tenants/stg`) | no | SIT, through CP's oauth gateway |
-| aat | `sps-api-mgmt-aat` | `rg-sps-platform-aat` | DTS-SPS-STG | stg `db827888-77df-4707-b3d9-24a3dfe32889` (`tenants/stg`) | no | — |
+| preview | `sps-api-mgmt-preview` | `rg-sps-platform-preview` | DTS-SPS-PREVIEW | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` (`tenants/stg`) | no | A non-live environment (CP: SIT) |
+| aat | `sps-api-mgmt-aat` | `rg-sps-platform-aat` | DTS-SPS-STG | stg `db827888-77df-4707-b3d9-24a3dfe32889` (`tenants/stg`) | yes | — |
 | demo | `sps-api-mgmt-demo` | `rg-sps-platform-demo` | DTS-SPS-DEMO | stg `db827888-77df-4707-b3d9-24a3dfe32889` (`tenants/stg`) | yes | A non-live environment with no live data |
 | prod | `sps-api-mgmt-prod` | `rg-sps-platform-prod` | DTS-SPS-PROD | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` (`tenants/prod`) | yes | The producer's production |
 
-The skill's default scope is **sbox, preview, demo, prod**. aat is listed because it shares the stg
-directory with demo; add it only if the user asks.
+The skill's default scope is **sbox, preview, demo, prod**. aat shares the stg directory with demo.
+Publishing the API itself in aat (A2) is optional — only if the user asks — but amp-try-it-now runs
+in aat with `AUTH_KEY_SOURCE: ENTRA`, so its Flux audience (B4), its `apim/aat.tfvars` entry (B3)
+and its administrators import are **mandatory**, using demo's stg ids.
 
 ## Directory → environments (client ids are shared within a directory)
 - `tenants/sbox` → sbox
@@ -44,6 +46,7 @@ each of the three directories.
 |---|---|---|---|
 | sbox | `sps-api-mgmt.sandbox.api.hmcts.net` | `amp-portal.sandbox.api.hmcts.net` | `amp-try-it-now.sandbox.platform.hmcts.net` |
 | demo | `sps-api-mgmt.demo.api.hmcts.net` | `amp-portal.demo.api.hmcts.net` | `amp-try-it-now.demo.platform.hmcts.net` |
+| aat | confirm from `apim/aat.tfvars` | `amp-portal.aat.api.hmcts.net` | `amp-try-it-now.aat.platform.hmcts.net` |
 | prod | `sps-api-mgmt.api.hmcts.net` | `amp-portal.api.hmcts.net` | `amp-try-it-now.platform.hmcts.net` |
 
 Confirm preview's host names from its tfvars before using them; Try It Now does not run there.
@@ -51,10 +54,10 @@ Confirm preview's host names from its tfvars before using them; Try It Now does 
 ## Reading client ids
 - sbox, prod: `az login --tenant <directory id> --allow-no-subscriptions`, then
   `az ad app list --display-name amp-api-<code> --query "[0].appId" -o tsv`.
-- stg (demo): developer accounts cannot sign in. Take the ids from the external-entra-id apply log
+- stg (preview, demo, aat): developer accounts cannot sign in. Take the ids from the external-entra-id apply log
   in Azure DevOps and have the user paste them.
 
 ## Key Vaults holding the test client secret
 - sbox: `kvspsextidsbox`
-- demo: `kvspsextidaat`
+- stg (preview, demo, aat): `kvspsextidaat`
 - prod: none (no `amp-test-external-client` in prod)

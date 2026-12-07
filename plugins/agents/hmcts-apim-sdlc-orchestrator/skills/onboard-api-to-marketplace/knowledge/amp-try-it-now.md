@@ -10,7 +10,8 @@ included; an environment without `AUTH_AUDIENCE_<CODE>` refuses to start. Check 
 
 ```bash
 for e in sbox demo aat prod; do
-  f=$(gh api "repos/hmcts/cnp-flux-config/contents/apps/amp/amp-try-it-now/$e.yaml?ref=master" --jq .content | base64 -d)
+  f=$(set -o pipefail; gh api "repos/hmcts/cnp-flux-config/contents/apps/amp/amp-try-it-now/$e.yaml?ref=master" --jq .content | base64 -d) \
+    && [ -n "$f" ] || { echo "$e fetch failed — stop"; exit 1; }
   echo "$f" | grep -q 'AUTH_KEY_SOURCE: "ENTRA"' || { echo "$e not ENTRA"; continue; }
   echo "$f" | grep -q "AUTH_AUDIENCE_$CODE_U:" && echo "$e OK" || echo "$e MISSING — stop"
 done
@@ -21,7 +22,7 @@ done
 - `src/main/resources/fixtures/<code>.json`
 - `contracts/<code>-<slug>.openapi.yml`
 - `src/test/java/uk/gov/hmcts/amp/tin/auth/EntraRealmConfigTest.java`
-- `apim/<env>.tfvars` for each Try It Now env: `sbox`, `demo`, `prod` (plus `aat` if the repo has it)
+- `apim/<env>.tfvars` for each Try It Now env: `sbox`, `demo`, `aat` and `prod` (prod once its Entra apps exist)
 - `apim/imports.tf` — later, Step 9
 
 ## Detect

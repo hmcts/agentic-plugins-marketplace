@@ -97,14 +97,26 @@ and hrds do); if it doesn't, copy the variable and the policy fragment wiring fr
 # Swap the consumer's token for a CP token before calling <dev|SIT>.
 token_exchange = {
   tenant_id = "e2995d11-9947-4e78-9de6-d44e0603518e" # CP nonlive (mdv)
-  audience  = "<spn_amp_api_<code>_publisher client id>" # copy from the repo's sbox.tfvars
+  audience  = "<spn_amp_api_<code>_publisher client id>" # from the repo's sbox.tfvars, or the publisher's apply (below)
   # "<external consumer client ID>" = "<backend-access app client ID>"
   client_map = {
-    # sbox:    "378a2954-c99b-4f8d-a35b-e0e70ecd3ea5" = "6e2b811a-29f0-40a3-9af8-2ad42c62d0cd" # amp-test-external-client => amp-cpaccess-consumer-poc-sbox
-    # preview: "e5b947ce-a761-4373-a437-2e21447d4808" = "7b4c0825-444b-42fd-a2a1-08316b566194" # amp-test-external-client (stg) => amp-cpaccess-consumer-preview
+    "<consumer client id>" = "<backend-access app client id>" # one line, for this environment only
   }
 }
 ```
+`client_map` line for **sbox**:
+```hcl
+    "378a2954-c99b-4f8d-a35b-e0e70ecd3ea5" = "6e2b811a-29f0-40a3-9af8-2ad42c62d0cd" # amp-test-external-client => amp-cpaccess-consumer-poc-sbox
+```
+`client_map` line for **preview**:
+```hcl
+    "e5b947ce-a761-4373-a437-2e21447d4808" = "7b4c0825-444b-42fd-a2a1-08316b566194" # amp-test-external-client (stg) => amp-cpaccess-consumer-preview
+```
+
+The publisher itself is `spn_publishers.<code>` in `hmcts/cpp-terraform-federation-credentials`
+`vars/mdv.tfvars` (pcr's: `spn_amp_api_pcr_publisher`). If the API has none yet, add it in the same
+PR as the grant below and ask the user for its client id from the apply (Azure DevOps); never guess
+the audience.
 
 Then check the backend-access app has `app.read` on the publisher in
 `hmcts/cpp-terraform-federation-credentials` `vars/mdv.tfvars` (`spn_external_consumers`); if not,
@@ -112,7 +124,8 @@ raise that one-line PR too (pcr on preview: #76). Without it SIT answers 401/403
 
 Demo (`sitamp01-appgw.sit.nl.cjscp`, no token exchange) is copied from dl's #27 / pcd's #57; tell
 the user that SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so demo calls may get 401
-until that is resolved. Prod is copied from dl's #29.
+until that is resolved. The newest demo example is pcr's #134 (7 Dec 2026). Prod is copied from
+dl's #29.
 
 Checks on `apis.tf` (fix in the same PR if wrong):
 - The backend URL is composed as `https://<service_host><service_path>` → `https://<host>/<code>`.
@@ -162,7 +175,7 @@ import {
   id       = "${local.product_id[var.api_mgmt_name]}/groups/administrators"
 }
 ```
-Needs Terraform ≥ 1.7 (`for_each` on `import`); check `.terraform-version`. Expected plans: sbox
+Needs Terraform ≥ 1.7 (`for_each` on `import`); check `infrastructure/.terraform-version` (pcr: 1.16.2). Expected plans: sbox
 no changes; the new environment only adds.
 
 ## Administrators import (Step 9)

@@ -259,6 +259,10 @@ Nothing changes in the Producer API Host.
 sbox and demo use the ENTRA realm (real Entra tokens); local, preview and the AAT staging slot use
 SELF_ISSUED. `GET /scenarios` lists the test data a consumer can use.
 
+> **Out of date (skill note, Dec 2026).** aat and prod run ENTRA too (cnp-flux-config
+> `apps/amp/amp-try-it-now/{aat,prod}.yaml`), and Try It Now doesn't run in preview. Every
+> registered API needs `AUTH_AUDIENCE_<CODE>` in sbox, demo, aat and prod before B2 — see `cnp-flux-config.md`.
+
 ## B1. Register the sandbox's own Entra resource app
 Repo: `hmcts/external-entra-id`, named `amp-api-try-<code>`, with `app.read`. Once per directory, in
 the same pull request as A1.

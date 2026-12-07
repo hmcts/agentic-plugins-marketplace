@@ -17,9 +17,15 @@ Your host APIM will call:   https://<producer host>/<code>
 
 2. Token trust — set on the service in this environment
    AUTH_MODE: ENFORCE
-   AUTH_TENANT_ID: "<directory id>"          # API Marketplace directory for <env>
-   AUTH_AUDIENCE: "<amp-api-<code> id>"      # bare GUID
    AUTH_ROLES: "app.read"
+   If APIM sends the consumer's token on (prod, and every environment of a non-CP producer):
+     AUTH_TENANT_ID: "<directory id>"          # API Marketplace directory for <env>
+     AUTH_AUDIENCE: "<amp-api-<code> id>"      # bare GUID
+   If APIM swaps it for a CP token (CP producers on sbox and preview):
+     AUTH_TENANT_ID: "e2995d11-9947-4e78-9de6-d44e0603518e"   # CP nonlive (mdv)
+     AUTH_AUDIENCE: "<spn_amp_api_<code>_publisher id>"
+   CP producers on demo: no trust change. demo and preview reach the same SIT pods, so this would
+   conflict with preview's. Raise the open demo token-exchange issue instead (troubleshooting.md).
    One instance accepts one tenant and audience, so it can be fronted by only one APIM instance.
 
 3. Network
@@ -38,12 +44,17 @@ Only if the producer is a Common Platform service with a `-cnp` overlay there an
   `vp-config/services_values.yml` if the service needs `ingressGateway`.
 - Change the `AUTH_*` env block as in the template above.
 
-**Conflict to raise with the user before doing this.** dl and pcd were first pointed at the
-marketplace directory (#146, #147, #152, #156), then moved back to CP tokens: #174 (dev) and #181
-(sit) set `AUTH_TENANT_ID` to the CP tenant, `AUTH_AUDIENCE` to the CP publisher app
+**History, and when to raise a conflict.** dl and pcd were first pointed at the marketplace
+directory (#146, #147, #152, #156), then moved back to CP tokens: #174 (dev) and #181 (sit) set
+`AUTH_TENANT_ID` to the CP tenant, `AUTH_AUDIENCE` to the CP publisher app
 (`spn_amp_api_<code>_publisher`), and added `ingressGateway: oauth`, because "APIM swaps the
-consumer token for a CP token, and the oauth gateway only passes CP tokens". The manual says the
-service trusts the marketplace directory. Ask which applies to this producer; do not guess.
+consumer token for a CP token, and the oauth gateway only passes CP tokens".
+
+- dev and SIT behind sbox and preview: CP trust is the **expected** setup (token exchange). Apply
+  the CP branch of the template; nothing to raise.
+- A CP service's **demo or prod** path, where APIM sends the marketplace token on: the manual says
+  the service trusts the marketplace directory, but demo reaches the same SIT pods as preview.
+  Raise this with the user and let them decide; do not guess.
 
 - Branch: `onboard/<code>-cnp-auth-<env>`
 - Title: `AMP-<n> <code> cnp: <what> on <env>`

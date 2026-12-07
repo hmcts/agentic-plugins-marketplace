@@ -13,15 +13,17 @@ app and Try It Now would refuse the token on its audience.
 
 **Every ENTRA environment before B2, not only the chosen ones.** amp-try-it-now runs one image
 everywhere and Flux rolls each `master` merge out to prod too, so a registered API without its
-`AUTH_AUDIENCE_<CODE>` stops prod's pods starting. If prod's apps don't exist yet, set prod to the
-fail-closed placeholder (no token carries it) in its own PR, and replace it after Step 3 in prod:
+`AUTH_AUDIENCE_<CODE>` stops that environment's pods starting. Wherever the directory's apps don't
+exist yet (prod before its own Entra PR; demo and aat if stg wasn't done), set the fail-closed
+placeholder (no token carries it) in its own PR, and replace it after Step 3 in that directory:
 
 ```yaml
-        # Placeholder until amp-api-try-<code> exists in prod (hmcts/external-entra-id#<n>). No token carries
-        # this audience, so <code> calls in prod fail closed; <code> is not published in prod APIM yet.
+        # Placeholder until amp-api-try-<code> exists in <env> (hmcts/external-entra-id#<n>). No token carries
+        # this audience, so <code> calls in <env> fail closed; <code> is not published in <env> APIM yet.
         AUTH_AUDIENCE_<CODE>: "00000000-0000-0000-0000-000000000000"
 ```
-Example: #49615 (pcr). Leave `ENTRA_RESOURCE_APP_ID_<CODE>` out of prod until the real id exists.
+Example: #49615 (pcr, prod). Leave `ENTRA_RESOURCE_APP_ID_<CODE>` out of that environment until the
+real id exists.
 
 ## Pre-check (per env)
 `apps/amp/amp-try-it-now/<env>.yaml` must already have `AUTH_KEY_SOURCE: "ENTRA"` and
@@ -31,8 +33,14 @@ Example: #49615 (pcr). Leave `ENTRA_RESOURCE_APP_ID_<CODE>` out of prod until th
 ```bash
 for e in sbox demo aat prod; do
   f="apps/amp/amp-try-it-now/$e.yaml"
-  gh api "repos/hmcts/cnp-flux-config/contents/$f?ref=master" --jq .content | base64 -d \
-    | grep -q "AUTH_AUDIENCE_$CODE_U:" && echo "$e DONE" || echo "$e TODO"
+  y=$(set -o pipefail; gh api "repos/hmcts/cnp-flux-config/contents/$f?ref=master" --jq .content | base64 -d) \
+    && [ -n "$y" ] || { echo "$e fetch failed — stop"; exit 1; }
+  v=$(echo "$y" | sed -n "s/^ *AUTH_AUDIENCE_$CODE_U: *\"\([^\"]*\)\".*/\1/p")
+  case "$v" in
+    "") echo "$e TODO" ;;
+    00000000-0000-0000-0000-000000000000) echo "$e placeholder — TODO" ;;
+    *) echo "$e DONE ($v)" ;;
+  esac
 done
 ```
 

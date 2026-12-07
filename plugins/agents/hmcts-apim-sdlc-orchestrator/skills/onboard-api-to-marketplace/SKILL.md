@@ -29,7 +29,7 @@ source of truth; this skill only automates it. Where the repos have moved on sin
 written, the manual carries a marked "skill note" and the recipe says what to do instead. Environment facts are in `knowledge/environments.md`,
 per-repo recipes in `knowledge/<repo>.md`, failure diagnosis in `knowledge/troubleshooting.md`.
 
-Two rules cost the most when found late:
+Three rules cost the most when found late:
 - **One Entra resource app per API, and a separate one for its sandbox** (`amp-api-<code>`,
   `amp-api-try-<code>`), even if the spec repo pins a shared app today.
 - **Order.** Entra apps before anything that pins an audience; cnp-flux-config (B4) before
@@ -38,14 +38,15 @@ Two rules cost the most when found late:
   sbox, demo, aat **and prod** within minutes, whichever environments the onboarding chose. So B4
   must be on `master` for every environment where amp-try-it-now runs `AUTH_KEY_SOURCE: ENTRA`
   (today sbox, demo, aat and prod) before B2 merges, even when prod is not being onboarded yet.
-  If prod's Entra apps don't exist yet, set prod's `AUTH_AUDIENCE_<CODE_U>` to the fail-closed
-  placeholder `00000000-0000-0000-0000-000000000000` (cnp-flux-config #49615 for pcr) and replace it
-  once Step 3 has applied in prod.
+  Any ENTRA environment whose directory has no `amp-api-try-<code>` yet (prod before its own Entra
+  PR; demo and aat if stg wasn't chosen) gets the fail-closed placeholder `00000000-0000-0000-0000-000000000000` for
+  `AUTH_AUDIENCE_<CODE_U>` (cnp-flux-config #49615 for pcr). A placeholder is **not done**: Step 0
+  reports it as TODO, and it is replaced once Step 3 has applied in that directory.
 
 Already decided — apply without asking: own resource apps per API; backend path is
 `https://<host>/<code>`; Try It Now scenarios come from the spec's examples. Producer token trust
-is **not** settled for Common Platform services: since cp-vp-aks-deploy #181 (1 Dec 2026) the SIT
-and dev pods trust CP tokens only, and sbox and preview APIM swap the consumer's token for a CP
+is **not** settled for Common Platform services: since cp-vp-aks-deploy #174 (dev, 30 Nov 2026) and
+#181 (SIT, 1 Dec 2026) the pods trust CP tokens only, and sbox and preview APIM swap the consumer's token for a CP
 token (see `knowledge/producer-handoff.md` and the `token_exchange` block in
 `knowledge/api-spec-repo.md`).
 
@@ -53,6 +54,7 @@ token (see `knowledge/producer-handoff.md` and the `token_exchange` block in
 |---|---|---|---|---|---|
 | sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | yes | yes |
 | preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | yes | no |
+| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | — (A2 optional, only if asked) | no | yes (B4, B3 mandatory) |
 | demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | no (see api-spec-repo.md) | yes |
 | prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | no | yes |
 
@@ -69,7 +71,7 @@ the detection in that repo's knowledge file: a read of the default branch with
 
 Print:
 
-| Step | Repo | sbox | preview | demo | prod |
+| Step | Repo | sbox | preview | demo (+aat) | prod |
 |---|---|---|---|---|---|
 | A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares stg) | … | … |
 | CI vars | <spec repo> settings | `AZURE_*_SBOX` | `AZURE_*_PREVIEW` | `AZURE_*_DEMO` | `AZURE_*_PROD` |
@@ -81,6 +83,10 @@ Print:
 | B2/B3 | amp-try-it-now | … | n/a | … | … |
 | admin import | spec repo / amp-try-it-now | … | … | … | … |
 | A6/B6 | amp-bruno-collection | … | … | … | … |
+
+In the "demo (+aat)" column, B4, B2/B3 and admin import must be done for **both** demo and aat
+(A1/B1 are shared: same stg directory). Report a B4 value of `00000000-0000-0000-0000-000000000000` as "placeholder — TODO", never
+as done.
 
 Then go to the first step whose prerequisites are met. Never redo a row marked done.
 
@@ -94,7 +100,7 @@ state does not persist between tool calls.
 |---|---|
 | short code `CODE_L` | `^[a-z]{2,6}$`; upper-case form `CODE_U` derived |
 | APIM product id | `^[a-z0-9-]{3,60}$`; sandbox product is `try-it-now-<product id>` |
-| backend host per env | hostname, no scheme or path; demo must be a non-live producer env. For a CP producer take the CP backend column above and don't ask; an unknown host must not park an environment |
+| backend host per env | hostname, no scheme or path; demo must be a non-live producer env. For a CP producer take the CP backend column above and don't ask. If a non-CP host is unknown, ask, and carry on with the other environments meanwhile; list the parked one in every status table until answered |
 | environments | subset of `sbox preview demo prod` (default all) |
 | API title, spec repo (`hmcts/api-cp-*`), domain, platform, Jira key | non-empty; spec repo must exist (`gh repo view`) |
 
@@ -139,9 +145,10 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
 - `entra_tenant_id` = the environment's directory; `entra_client_id` = that directory's
   `amp-api-<code>` id, as a bare GUID.
 - `service_host = "<host>"`, `service_path = "/<code>"`; confirm `apis.tf` composes `https://<host>/<code>`.
-- sbox and preview (CP producers): a `token_exchange` block, and the matching grant for that
-  APIM's backend-access app in cpp-terraform-federation-credentials `vars/mdv.tfvars` (preview's
-  was missing for pcr until #76; without it SIT answers 401/403).
+- sbox and preview (CP producers): a `token_exchange` block, the API's CP publisher
+  (`spn_publishers.<code>` in cpp-terraform-federation-credentials `vars/mdv.tfvars`; create it if
+  missing), and the grant for that APIM's backend-access app on it (preview's was missing for pcr
+  until #76; without it SIT answers 401/403).
 - `apis.tf` passes `api_description = try(local.api_specs[each.key].info.description, null)`.
 - `imports.tf`: repos made from the template import the hand-made sbox product with **sbox ids
   and no condition**, so the first plan of any other environment fails. Re-key it per APIM
@@ -152,35 +159,45 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
   These are **not** managed as code: they are set by hand, copied from a sibling spec repo
   (`gh variable get … | gh variable set …`), and they aren't secrets. If one is missing, check
   that `hmcts/azure-github-federation-config` lists the repo under the matching "DTS AMp <Env>"
-  identity, show the user the values from the sibling repo, and set them once the user agrees
-  (it changes another repo's settings). Org-level variables (e.g. `TFSTATE_STORAGE_ACCOUNT_NONPROD`)
-  don't show in the list; that's expected.
+  identity, show the user the values from the sibling repo, and set them only once the user agrees
+  for that environment: it writes the spec repo's settings directly, outside any PR or review.
+  Org-level variables (e.g. `TFSTATE_STORAGE_ACCOUNT_NONPROD`) don't show in the list; that's expected.
 - `terraform fmt -check -recursive infrastructure`.
 
 ## Step 5 — Producer hand-off (A3)
 Recipe: `knowledge/producer-handoff.md`. For each producer environment, write the three things the
 producer team must do:
 1. Route `/<code>` to the service.
-2. Token trust: `AUTH_MODE: ENFORCE`, `AUTH_TENANT_ID` = the fronting marketplace directory,
-   `AUTH_AUDIENCE` = its `amp-api-<code>` id, `AUTH_ROLES: "app.read"`.
+2. Token trust: `AUTH_MODE: ENFORCE`, `AUTH_ROLES: "app.read"`, and
+   - where APIM sends the consumer's token on (prod, and every environment of a non-CP producer):
+     `AUTH_TENANT_ID` = the fronting marketplace directory, `AUTH_AUDIENCE` = its `amp-api-<code>` id;
+   - where APIM swaps it for a CP token (CP producers on sbox and preview): `AUTH_TENANT_ID` = the
+     CP mdv tenant `e2995d11-…`, `AUTH_AUDIENCE` = `spn_amp_api_<code>_publisher`;
+   - CP producers on **demo**: send no trust change. demo and preview reach the same SIT pods, and
+     one instance accepts one tenant and audience. Point the user to the open demo issue (demo has
+     no token exchange; see `knowledge/troubleshooting.md`) instead.
 3. The network path agreed with the platform team.
 
 Print it for the user to send. If the producer is a CP service deployed from
-`hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. If the service currently trusts CP
-tokens (as dl and pcd do after cp-vp-aks-deploy #174/#181), point out that this conflicts with the
-manual and let the user decide. Never raise `shared-platform-services-infra` changes.
+`hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. CP trust on the dev and SIT pods
+behind sbox and preview is now the expected setup (token exchange; cp-vp-aks-deploy #174/#181), not
+a conflict. Raise the conflict with the manual only for a CP service's **demo or prod** path, where
+APIM sends the marketplace token on, and let the user decide. Never raise
+`shared-platform-services-infra` changes.
 
 ## Step 6 — Flux audiences (B4)
 Recipe: `knowledge/cnp-flux-config.md`. For each environment where amp-try-it-now runs (sbox,
 demo, aat, prod; not preview), set both of these to the **B1** (`amp-api-try-<code>`) id for that
 directory (aat shares demo's stg ids):
 - `AUTH_AUDIENCE_<CODE_U>` in `apps/amp/amp-try-it-now/<env>.yaml`
-- `ENTRA_RESOURCE_APP_ID_<CODE_U>` in `apps/amp/amp-marketplace/<env>.yaml`
+- `ENTRA_RESOURCE_APP_ID_<CODE_U>` in `apps/amp/amp-marketplace/<env>.yaml` — except where the
+  directory has no `amp-api-try-<code>` yet: there, set only the placeholder audience and leave
+  this one out until the real id exists.
 
 First check that the environment already has `AUTH_KEY_SOURCE: "ENTRA"` and `AUTH_TENANT_ID`; if
 not, stop and report. This PR must merge before Step 8 — for **every** ENTRA environment, not
-only the chosen ones (see "one image for every environment" above). Prod without its own apps yet
-gets the fail-closed placeholder.
+only the chosen ones (see "one image for every environment" above). Any ENTRA environment whose
+directory has no `amp-api-try-<code>` yet gets the fail-closed placeholder (above).
 
 ## Step 7 — Marketplace row (A5, B5)
 Recipe: `knowledge/service-api-marketplace.md`. One PR, which can merge at any time:
@@ -197,13 +214,15 @@ Recipe: `knowledge/service-api-marketplace.md`. One PR, which can merge at any t
 ## Step 8 — Try It Now registry and APIM (B2, B3)
 Recipe: `knowledge/amp-try-it-now.md`. Run this only when Step 6 is on the default branch for
 every environment where amp-try-it-now runs with `AUTH_KEY_SOURCE: ENTRA` (sbox, demo, aat and
-prod today), not just the ones being added: the merge reaches all of them. One PR:
+prod today), not just the ones being added: the merge reaches all of them. A placeholder
+audience satisfies this gate (the pods start); it stays TODO in the status table only until it's
+replaced with the real id. One PR:
 - `src/main/resources/registry/apis.yaml` entry.
 - `fixtures/<code>.json` scenarios built from the spec's examples: active, restricted, 404 and
   400, with synthetic references.
 - `contracts/<name>.openapi.yml` copied from a released tag, with its source header.
 - `EntraRealmConfigTest` updated.
-- In `apim/<env>.tfvars`:
+- In `apim/<env>.tfvars` for **sbox, demo, aat and prod** (prod once its Entra apps exist):
   - `apim_products.<code>` = `try-it-now-<product id>`
   - `apis.<code>` with `path = "amp/try/<code>"`, `service_url = "https://amp-try-it-now.<env host>/<code>"`,
     `entra_audience` = the **B1** id, `expose_paths = ["/scenarios"]`, `merge_spec_path`, a unique
@@ -269,5 +288,7 @@ Check that the amp-try-it-now image tag includes the Step 8 merge commit. Map an
 - **Never commit secrets.** Bruno secrets go only in `{{process.env.*}}`.
 - **No AI-attribution lines** in commits or PR bodies in target repos.
 - **Respect the order:** Step 3 before any audience; Step 6 merged before Step 8.
+- **Repo variables are the only write outside a PR.** Show the values and their source repo, and
+  set them only after explicit confirmation for that environment.
 - On a `gh` permission error, tell the user which repo failed and stop.
 - End every run with the status table, every PR URL, and what to wait for next.
