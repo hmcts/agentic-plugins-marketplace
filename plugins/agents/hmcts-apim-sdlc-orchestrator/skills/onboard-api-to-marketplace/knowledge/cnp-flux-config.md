@@ -3,13 +3,25 @@
 Default branch: `master`. Examples: #48867 (pcd sbox+demo), #48951 (dl sbox+demo); prod:
 #49028 (blanks), #49030 (values), #49211 (correction), #49101 (prod Try It Now to ENTRA).
 
-## Files (Try It Now environments: sbox, demo, prod — not preview)
+## Files (every environment amp-try-it-now runs in: sbox, demo, aat, prod — not preview)
 - `apps/amp/amp-try-it-now/<env>.yaml` — `AUTH_AUDIENCE_<CODE>`
 - `apps/amp/amp-marketplace/<env>.yaml` — `ENTRA_RESOURCE_APP_ID_<CODE>`
 
 Both carry the same value: the **B1** (`amp-api-try-<code>`) client id for that environment's
-directory. Never the A1 id — the marketplace would grant on the wrong app and Try It Now would
-refuse the token on its audience.
+directory (aat uses demo's stg ids). Never the A1 id — the marketplace would grant on the wrong
+app and Try It Now would refuse the token on its audience.
+
+**Every ENTRA environment before B2, not only the chosen ones.** amp-try-it-now runs one image
+everywhere and Flux rolls each `master` merge out to prod too, so a registered API without its
+`AUTH_AUDIENCE_<CODE>` stops prod's pods starting. If prod's apps don't exist yet, set prod to the
+fail-closed placeholder (no token carries it) in its own PR, and replace it after Step 3 in prod:
+
+```yaml
+        # Placeholder until amp-api-try-<code> exists in prod (hmcts/external-entra-id#<n>). No token carries
+        # this audience, so <code> calls in prod fail closed; <code> is not published in prod APIM yet.
+        AUTH_AUDIENCE_<CODE>: "00000000-0000-0000-0000-000000000000"
+```
+Example: #49615 (pcr). Leave `ENTRA_RESOURCE_APP_ID_<CODE>` out of prod until the real id exists.
 
 ## Pre-check (per env)
 `apps/amp/amp-try-it-now/<env>.yaml` must already have `AUTH_KEY_SOURCE: "ENTRA"` and
@@ -17,7 +29,7 @@ refuse the token on its audience.
 
 ## Detect
 ```bash
-for e in sbox demo prod; do
+for e in sbox demo aat prod; do
   f="apps/amp/amp-try-it-now/$e.yaml"
   gh api "repos/hmcts/cnp-flux-config/contents/$f?ref=master" --jq .content | base64 -d \
     | grep -q "AUTH_AUDIENCE_$CODE_U:" && echo "$e DONE" || echo "$e TODO"

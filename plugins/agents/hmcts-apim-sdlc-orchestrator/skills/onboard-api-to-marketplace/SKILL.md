@@ -34,17 +34,30 @@ Two rules cost the most when found late:
   `amp-api-try-<code>`), even if the spec repo pins a shared app today.
 - **Order.** Entra apps before anything that pins an audience; cnp-flux-config (B4) before
   amp-try-it-now's registry (B2), or the Try It Now pod will not start.
+- **amp-try-it-now has one image for every environment.** Flux rolls each `master` merge out to
+  sbox, demo, aat **and prod** within minutes, whichever environments the onboarding chose. So B4
+  must be on `master` for every environment where amp-try-it-now runs `AUTH_KEY_SOURCE: ENTRA`
+  (today sbox, demo, aat and prod) before B2 merges, even when prod is not being onboarded yet.
+  If prod's Entra apps don't exist yet, set prod's `AUTH_AUDIENCE_<CODE_U>` to the fail-closed
+  placeholder `00000000-0000-0000-0000-000000000000` (cnp-flux-config #49615 for pcr) and replace it
+  once Step 3 has applied in prod.
 
-Already decided — apply without asking: own resource apps per API; the producer's service trusts
-the fronting marketplace directory and `amp-api-<code>`; backend path is `https://<host>/<code>`;
-Try It Now scenarios come from the spec's examples.
+Already decided — apply without asking: own resource apps per API; backend path is
+`https://<host>/<code>`; Try It Now scenarios come from the spec's examples. Producer token trust
+is **not** settled for Common Platform services: since cp-vp-aks-deploy #181 (1 Dec 2026) the SIT
+and dev pods trust CP tokens only, and sbox and preview APIM swap the consumer's token for a CP
+token (see `knowledge/producer-handoff.md` and the `token_exchange` block in
+`knowledge/api-spec-repo.md`).
 
-| Environment | APIM instance | Entra directory (external-entra-id tenant) | Try It Now |
-|---|---|---|---|
-| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | yes |
-| preview | sps-api-mgmt-preview | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | no |
-| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | yes |
-| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | yes |
+| Environment | APIM instance | Entra directory (external-entra-id tenant) | CP backend | Token exchange | Try It Now |
+|---|---|---|---|---|---|
+| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | yes | yes |
+| preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | yes | no |
+| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | no (see api-spec-repo.md) | yes |
+| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | no | yes |
+
+The CP backends are what every existing CP API uses (dl, pcd, rcc, slc, cpci, pcr); use them for
+a CP producer without asking, and ask only for a non-CP producer.
 
 ---
 
@@ -58,8 +71,10 @@ Print:
 
 | Step | Repo | sbox | preview | demo | prod |
 |---|---|---|---|---|---|
-| A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares sbox) | … | … |
+| A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares stg) | … | … |
+| CI vars | <spec repo> settings | `AZURE_*_SBOX` | `AZURE_*_PREVIEW` | `AZURE_*_DEMO` | `AZURE_*_PROD` |
 | A2 | <spec repo> | … | … | … | … |
+| token exchange grant | cpp-terraform-federation-credentials `vars/mdv.tfvars` | `amp-cpaccess-consumer-poc-sbox` | `amp-cpaccess-consumer-preview` | n/a | n/a |
 | A3 | producer | hand-off sent? (ask) | … | … | … |
 | B4 | cnp-flux-config | … | n/a | … | … |
 | A5/B5 | service-api-marketplace | once | | | |
@@ -79,7 +94,7 @@ state does not persist between tool calls.
 |---|---|
 | short code `CODE_L` | `^[a-z]{2,6}$`; upper-case form `CODE_U` derived |
 | APIM product id | `^[a-z0-9-]{3,60}$`; sandbox product is `try-it-now-<product id>` |
-| backend host per env | hostname, no scheme or path; demo must be a non-live producer env |
+| backend host per env | hostname, no scheme or path; demo must be a non-live producer env. For a CP producer take the CP backend column above and don't ask; an unknown host must not park an environment |
 | environments | subset of `sbox preview demo prod` (default all) |
 | API title, spec repo (`hmcts/api-cp-*`), domain, platform, Jira key | non-empty; spec repo must exist (`gh repo view`) |
 
@@ -100,7 +115,7 @@ Any failure: **stop**, list what the producer must fix, and do not raise any PR.
 
 ## Step 3 — Entra apps and test-client grants (A1, B1, A4)
 Recipe: `knowledge/external-entra-id.md`. One PR covering the directories the chosen environments
-use (sbox for sbox and preview, stg for demo, prod for prod):
+use (sbox for sbox, stg for preview, demo and aat, prod for prod):
 - `amp-api-<code>` and `amp-api-try-<code>`, `app.read` app role, `allowed_member_types: ["Application"]`.
 - sbox and stg only: grants on both apps in `amp-test-external-client.custom_api_permissions`.
 - `make validate-config TENANT=<t>` for each tenant touched.
@@ -111,8 +126,8 @@ Branch `onboard/<code>-entra`, title `AMP: register amp-api-<code> and amp-api-t
 Then collect the client ids (A1 and B1 for each directory):
 - sbox, prod: `az login --tenant <id>` then
   `az ad app list --display-name amp-api-<code> --query "[0].appId" -o tsv` (and the same for `amp-api-try-<code>`).
-- stg (demo): developers cannot sign in to this directory, so ask the user to paste the ids from
-  the external-entra-id apply log in Azure DevOps.
+- stg (preview, demo, aat): developers cannot sign in to this directory, so ask the user to paste
+  the ids from the external-entra-id apply log in Azure DevOps.
 
 Validate each against `^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`, echo them back in a table and
 get confirmation. Never write an unconfirmed id.
@@ -124,13 +139,22 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
 - `entra_tenant_id` = the environment's directory; `entra_client_id` = that directory's
   `amp-api-<code>` id, as a bare GUID.
 - `service_host = "<host>"`, `service_path = "/<code>"`; confirm `apis.tf` composes `https://<host>/<code>`.
+- sbox and preview (CP producers): a `token_exchange` block, and the matching grant for that
+  APIM's backend-access app in cpp-terraform-federation-credentials `vars/mdv.tfvars` (preview's
+  was missing for pcr until #76; without it SIT answers 401/403).
 - `apis.tf` passes `api_description = try(local.api_specs[each.key].info.description, null)`.
+- `imports.tf`: repos made from the template import the hand-made sbox product with **sbox ids
+  and no condition**, so the first plan of any other environment fails. Re-key it per APIM
+  instance in the same PR (recipe), and add an instance only after its first apply.
 - Before adding an environment, read the repo's Terraform workflows to see which variables that
   environment uses (usually `AZURE_CLIENT_ID_<ENV>`, `AZURE_SUBSCRIPTION_<ENV>`,
   `AZURE_SUBSCRIPTION_ID_<ENV>`), then look for them with `gh variable list --repo hmcts/<spec repo>`.
-  Variables can also be set at org level, which that command cannot see, so a missing variable is
-  a **question, not a stop**: ask the user to confirm it exists (repo or org) and that
-  `hmcts/azure-github-federation-config` trusts the repo. Stop only if they say it does not.
+  These are **not** managed as code: they are set by hand, copied from a sibling spec repo
+  (`gh variable get … | gh variable set …`), and they aren't secrets. If one is missing, check
+  that `hmcts/azure-github-federation-config` lists the repo under the matching "DTS AMp <Env>"
+  identity, show the user the values from the sibling repo, and set them once the user agrees
+  (it changes another repo's settings). Org-level variables (e.g. `TFSTATE_STORAGE_ACCOUNT_NONPROD`)
+  don't show in the list; that's expected.
 - `terraform fmt -check -recursive infrastructure`.
 
 ## Step 5 — Producer hand-off (A3)
@@ -147,13 +171,16 @@ tokens (as dl and pcd do after cp-vp-aks-deploy #174/#181), point out that this 
 manual and let the user decide. Never raise `shared-platform-services-infra` changes.
 
 ## Step 6 — Flux audiences (B4)
-Recipe: `knowledge/cnp-flux-config.md`. For each Try It Now environment (sbox, demo, prod; not
-preview), set both of these to the **B1** (`amp-api-try-<code>`) id for that directory:
+Recipe: `knowledge/cnp-flux-config.md`. For each environment where amp-try-it-now runs (sbox,
+demo, aat, prod; not preview), set both of these to the **B1** (`amp-api-try-<code>`) id for that
+directory (aat shares demo's stg ids):
 - `AUTH_AUDIENCE_<CODE_U>` in `apps/amp/amp-try-it-now/<env>.yaml`
 - `ENTRA_RESOURCE_APP_ID_<CODE_U>` in `apps/amp/amp-marketplace/<env>.yaml`
 
 First check that the environment already has `AUTH_KEY_SOURCE: "ENTRA"` and `AUTH_TENANT_ID`; if
-not, stop and report. This PR must merge before Step 8.
+not, stop and report. This PR must merge before Step 8 — for **every** ENTRA environment, not
+only the chosen ones (see "one image for every environment" above). Prod without its own apps yet
+gets the fail-closed placeholder.
 
 ## Step 7 — Marketplace row (A5, B5)
 Recipe: `knowledge/service-api-marketplace.md`. One PR, which can merge at any time:
@@ -168,8 +195,9 @@ Recipe: `knowledge/service-api-marketplace.md`. One PR, which can merge at any t
   `shortCodes` change no longer exists. See `knowledge/web-api-marketplace.md` for the check.
 
 ## Step 8 — Try It Now registry and APIM (B2, B3)
-Recipe: `knowledge/amp-try-it-now.md`. Run this only when Step 6 is on the default branch for every
-Try It Now environment being added. One PR:
+Recipe: `knowledge/amp-try-it-now.md`. Run this only when Step 6 is on the default branch for
+every environment where amp-try-it-now runs with `AUTH_KEY_SOURCE: ENTRA` (sbox, demo, aat and
+prod today), not just the ones being added: the merge reaches all of them. One PR:
 - `src/main/resources/registry/apis.yaml` entry.
 - `fixtures/<code>.json` scenarios built from the spec's examples: active, restricted, 404 and
   400, with synthetic references.
@@ -181,8 +209,9 @@ Try It Now environment being added. One PR:
     `entra_audience` = the **B1** id, `expose_paths = ["/scenarios"]`, `merge_spec_path`, a unique
     `display_name` and `try_it_auth_headers = true`
   - never set `name`
-- Scan the contract for `$ref`s outside `components.schemas` and `components.responses`; if there
-  are any, warn that the merge in `apis.tf` may not carry them.
+- Scan the contract for `$ref`s: inline any that point at files (e.g. `./examples/*.yaml`; APIM
+  can't resolve them), and check `apim/apis.tf`'s merge carries every `components` section they
+  use (`schemas` and `responses` since #37, `parameters` since #69).
 - Run `./gradlew check` and `terraform fmt -check -recursive apim`.
 
 ## Step 9 — Administrators imports (A2, B3), after each first apply fails
@@ -191,7 +220,10 @@ product and environment where that happened:
 1. Take the id from the error: `gh run view <id> --log-failed` for GitHub Actions, or ask the user
    to paste it for Jenkins/ADO runs.
 2. Check that it starts with `/subscriptions/`.
-3. Add it to `imports.tf` (`administrators_product_group_ids["<code>"]["<apim instance>"]` in amp-try-it-now).
+3. Add it to `imports.tf`: `administrators_product_group_ids["<code>"]["<apim instance>"]` in
+   amp-try-it-now (sbox, demo, **aat** and prod each fail once), and `local.product_id` in the
+   spec repo. Never add an instance before its first apply: an import of an object that doesn't
+   exist yet fails the plan ("Cannot import non-existent remote object").
 
 One PR per repo, batching the environments that are ready.
 
@@ -210,6 +242,10 @@ For each environment, print the commands from the manual's "Verify end to end", 
 2. mint a token
 3. decode it and check `aud`, `iss` and `roles`
 4. call `amp/try/<code>` and `amp/<code>`
+5. the developer portal of every environment lists the **real** API, not just the sandbox:
+   `curl -s "https://<portal>/developer/apis?api-version=2022-04-01-preview"` shows `amp/<code>`
+   as well as `amp/try/<code>`. The marketplace website lists an API as soon as its catalogue row
+   and Try It Now product exist, so a missing A2 in one environment (pcr's demo) is easy to miss.
 
 Check that the amp-try-it-now image tag includes the Step 8 merge commit. Map any failure through
 `knowledge/troubleshooting.md` to the step that owns it.

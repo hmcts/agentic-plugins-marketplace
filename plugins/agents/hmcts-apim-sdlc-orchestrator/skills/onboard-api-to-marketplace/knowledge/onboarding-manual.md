@@ -109,6 +109,9 @@ the API runs in, usually in the same pull request as B1 and A4.
 - Once per directory, not per environment: sbox and preview share one directory, aat and demo
   another, prod its own.
 
+> **Out of date (skill note, Dec 2026).** Every API on preview APIM pins the **stg** directory,
+> not sbox's: preview, demo and aat share stg; sbox has its own. See `environments.md`.
+
 ## A2. Register the API in APIM
 Repo: the API's spec repository — Terraform under `infrastructure/`, one `<env>.tfvars` per
 environment, declaring the product, the API and its policy.

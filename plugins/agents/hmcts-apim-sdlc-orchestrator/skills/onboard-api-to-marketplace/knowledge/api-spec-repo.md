@@ -31,13 +31,24 @@ Usually `AZURE_CLIENT_ID_<ENV>`, `AZURE_SUBSCRIPTION_<ENV>` and `AZURE_SUBSCRIPT
 
 `gh variable list --repo` shows **repo-level variables only**. Variables can also come from the
 org or a GitHub environment, which it doesn't show. For example api-cp-crime-defendant-details
-has `prod.tfvars` and a release workflow reading `vars.AZURE_*_PROD`, but no `*_PROD` repo variables.
+has `prod.tfvars` and a release workflow reading `vars.AZURE_*_PROD`, but no `*_PROD` repo variables,
+and `TFSTATE_STORAGE_ACCOUNT_NONPROD` is org-level everywhere.
 
-So a variable missing from the list is a **question, not a stop**: tell the user which ones you
-couldn't see and ask them to confirm each is set (repo, org or environment) and that the repo is
-trusted by the DTS AMp identities in `hmcts/azure-github-federation-config`. Stop only if they say
-one is not set: the workflow builds its matrix from the tfvars filenames, so adding the file
-without its variables breaks the pipeline.
+These variables are **not managed as code** (no Terraform or config repo defines them); the team
+sets them by hand, and they aren't secrets. The workflow builds its matrix from the tfvars
+filenames, so adding `<env>.tfvars` without its variables breaks the pipeline. When one is missing:
+1. Check the repo is trusted for that environment: `hmcts/azure-github-federation-config`
+   `app-registrations.yaml` lists `repo:hmcts/<spec repo>:pull_request` and `…:ref:refs/heads/main`
+   (or the numeric `repo:hmcts@22817111/<repo>@<id>:…` form) under "DTS AMp <Env>". If not, that's a
+   PR there first, and Azure takes ~5 minutes after its merge to accept the login (`AADSTS700213`).
+2. Show the user the values from a sibling spec repo that has them (api-cp-crime-defendant-details
+   has sbox, preview and demo), and on their agreement copy them:
+   ```bash
+   for v in AZURE_CLIENT_ID_<ENV> AZURE_SUBSCRIPTION_<ENV> AZURE_SUBSCRIPTION_ID_<ENV>; do
+     gh variable set "$v" --repo "hmcts/$SPEC_REPO" --body "$(gh variable get "$v" --repo hmcts/api-cp-crime-defendant-details)"
+   done
+   ```
+   Ask first: it changes another repo's settings.
 
 ## Detect
 ```bash
@@ -78,6 +89,31 @@ apis = {
 }
 ```
 
+For a CP producer, take `service_host` from `environments.md` ("CP backends"), and on sbox and
+preview add the token exchange. The repo's `variables.tf` must declare `token_exchange` (dl, pcr
+and hrds do); if it doesn't, copy the variable and the policy fragment wiring from dl first:
+
+```hcl
+# Swap the consumer's token for a CP token before calling <dev|SIT>.
+token_exchange = {
+  tenant_id = "e2995d11-9947-4e78-9de6-d44e0603518e" # CP nonlive (mdv)
+  audience  = "<spn_amp_api_<code>_publisher client id>" # copy from the repo's sbox.tfvars
+  # "<external consumer client ID>" = "<backend-access app client ID>"
+  client_map = {
+    # sbox:    "378a2954-c99b-4f8d-a35b-e0e70ecd3ea5" = "6e2b811a-29f0-40a3-9af8-2ad42c62d0cd" # amp-test-external-client => amp-cpaccess-consumer-poc-sbox
+    # preview: "e5b947ce-a761-4373-a437-2e21447d4808" = "7b4c0825-444b-42fd-a2a1-08316b566194" # amp-test-external-client (stg) => amp-cpaccess-consumer-preview
+  }
+}
+```
+
+Then check the backend-access app has `app.read` on the publisher in
+`hmcts/cpp-terraform-federation-credentials` `vars/mdv.tfvars` (`spn_external_consumers`); if not,
+raise that one-line PR too (pcr on preview: #76). Without it SIT answers 401/403.
+
+Demo (`sitamp01-appgw.sit.nl.cjscp`, no token exchange) is copied from dl's #27 / pcd's #57; tell
+the user that SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so demo calls may get 401
+until that is resolved. Prod is copied from dl's #29.
+
 Checks on `apis.tf` (fix in the same PR if wrong):
 - The backend URL is composed as `https://<service_host><service_path>` → `https://<host>/<code>`.
 - The API resource sets `subscription_required` (product alone is not enough).
@@ -95,14 +131,43 @@ Run `terraform fmt -check -recursive infrastructure` (re-align `=` after any edi
   `/developer/apis` on the portal lists it), and a warning that the first apply will fail on the
   administrators group and needs the import PR.
 
-## Administrators import (Step 9)
-After the first apply of a new product fails with "already exists", add for each env:
+## `imports.tf` — re-key it the first time you add an environment
+Repos made from the template import the hand-made sbox product and its three groups with sbox ids
+and **no condition**. Any other environment's plan then tries to import sbox resources and fails.
+In the same PR as the first non-sbox tfvars, replace it with this (pcr #132, keyed by instance):
 
 ```hcl
+locals {
+  # Add an APIM instance here only after its first apply has created the product.
+  product_id = {
+    "sps-api-mgmt-sbox" = "/subscriptions/bd2864ed-4f3e-45ed-9c6a-8d179674bab1/resourceGroups/rg-sps-platform-sbox/providers/Microsoft.ApiManagement/service/sps-api-mgmt-sbox/products/<product id>"
+  }
+}
+
+import {   # sbox only: hand-made product, already in state, so a no-op there
+  for_each = var.api_mgmt_name == "sps-api-mgmt-sbox" ? toset(["sbox"]) : toset([])
+  to       = module.product.azurerm_api_management_product.product
+  id       = local.product_id[var.api_mgmt_name]
+}
+
 import {
-  to = <resource address from the error>
-  id = "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ApiManagement/service/sps-api-mgmt-<env>/products/<product id>/groups/administrators"
+  for_each = var.api_mgmt_name == "sps-api-mgmt-sbox" ? toset(["developers", "guests"]) : toset([])
+  to       = module.product.azurerm_api_management_product_group.access_control_groups[each.key]
+  id       = "${local.product_id[var.api_mgmt_name]}/groups/${each.key}"
+}
+
+import {
+  for_each = contains(keys(local.product_id), var.api_mgmt_name) ? toset(["administrators"]) : toset([])
+  to       = module.product.azurerm_api_management_product_group.access_control_groups[each.key]
+  id       = "${local.product_id[var.api_mgmt_name]}/groups/administrators"
 }
 ```
-Follow the existing pattern in `imports.tf` (it may be keyed by APIM instance). Branch
-`onboard/<code>-apim-admin-import`.
+Needs Terraform ≥ 1.7 (`for_each` on `import`); check `.terraform-version`. Expected plans: sbox
+no changes; the new environment only adds.
+
+## Administrators import (Step 9)
+After the first apply of a new product fails with "already exists" on the administrators group,
+add that instance to `local.product_id` (the id is the error's, minus `/groups/administrators`).
+**Not before**: importing an object that doesn't exist yet fails the plan with "Cannot import
+non-existent remote object". Expected plan: `1 to import`. Branch
+`onboard/<code>-apim-admin-import`; examples pcr #133 (preview), dl #28 (demo).
