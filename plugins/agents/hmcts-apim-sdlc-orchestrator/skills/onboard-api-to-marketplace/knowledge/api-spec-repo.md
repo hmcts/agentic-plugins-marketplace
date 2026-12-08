@@ -78,12 +78,19 @@ apis = {
 }
 ```
 
+If the backend is a Common Platform host (`*.cjscp`), the file also needs a `token_exchange` block,
+and the APIM instance needs the shared fragment before this applies. Recipe:
+`knowledge/cp-token-exchange.md`.
+
 Checks on `apis.tf` (fix in the same PR if wrong):
 - The backend URL is composed as `https://<service_host><service_path>` → `https://<host>/<code>`.
 - The API resource sets `subscription_required` (product alone is not enough).
 - `api_description = try(local.api_specs[each.key].info.description, null)` is passed.
 - The policy's validate-jwt pins `aud` = `entra_client_id`, `iss` =
   `https://login.microsoftonline.com/<tenant>/v2.0`, role `app.read`, and is unconditional.
+- For a CP backend, the policy template renders the token exchange only when `token_exchange` is
+  set, so an environment that omits it forwards the consumer's own token and every call fails at
+  the backend.
 
 Run `terraform fmt -check -recursive infrastructure` (re-align `=` after any edit).
 
