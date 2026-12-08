@@ -38,12 +38,14 @@ Only if the producer is a Common Platform service with a `-cnp` overlay there an
   `vp-config/services_values.yml` if the service needs `ingressGateway`.
 - Change the `AUTH_*` env block as in the template above.
 
-**Conflict to raise with the user before doing this.** dl and pcd were first pointed at the
-marketplace directory (#146, #147, #152, #156), then moved back to CP tokens: #174 (dev) and #181
-(sit) set `AUTH_TENANT_ID` to the CP tenant, `AUTH_AUDIENCE` to the CP publisher app
-(`spn_amp_api_<code>_publisher`), and added `ingressGateway: oauth`, because "APIM swaps the
-consumer token for a CP token, and the oauth gateway only passes CP tokens". The manual says the
-service trusts the marketplace directory. Ask which applies to this producer; do not guess.
+**A CP service trusts CP tokens, not the marketplace directory.** dl and pcd were first pointed
+at the marketplace directory (#146, #147, #152, #156), then moved back: #174 (dev) and #181 (sit)
+set `AUTH_TENANT_ID` to the CP tenant, `AUTH_AUDIENCE` to the CP publisher app
+(`spn_amp_api_<code>_publisher`), and added `ingressGateway: oauth`, because APIM swaps the
+consumer token for a CP token and the oauth gateway only passes CP tokens. hrds, pcr, rcc, pcd, dl
+and cpci all work this way now. The hand-off template above describes the non-CP case; for a CP
+producer, hand over the CP tenant and publisher audience instead, and configure the swap in APIM
+with `knowledge/cp-token-exchange.md`.
 
 - Branch: `onboard/<code>-cnp-auth-<env>`
 - Title: `AMP-<n> <code> cnp: <what> on <env>`
@@ -51,5 +53,7 @@ service trusts the marketplace directory. Ask which applies to this producer; do
   for the old tenant or audience will get 401.
 
 ## Never
-- Raise `shared-platform-services-infra` (network) changes. Tell the user to agree the path with the
-  platform team.
+- Raise `shared-platform-services-infra` **network** changes (`networking`, `hub_app_gw_*`,
+  `apim_appgw_*`). Tell the user to agree the path with the platform team. The token exchange
+  identity and fragment in that repo are APIM configuration and are in scope — see
+  `knowledge/cp-token-exchange.md`.

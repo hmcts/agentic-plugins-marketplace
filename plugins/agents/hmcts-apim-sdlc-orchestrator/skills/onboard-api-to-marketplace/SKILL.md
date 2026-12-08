@@ -5,9 +5,9 @@ description: >
   in sbox, preview, demo and prod. Follows the AMP onboarding manual (Part A: A1–A6 the API,
   Part B: B1–B6 the sandbox): runs the pre-onboarding checklist, then raises the pull requests in
   order across external-entra-id, the API's spec repository, cnp-flux-config,
-  service-api-marketplace, amp-try-it-now and amp-bruno-collection, and
-  writes the producer team's hand-off. Resumable and idempotent: re-run with the same short code
-  to see what is done and raise the next PRs. Use when someone asks to "onboard an API", "add an
+  service-api-marketplace, amp-try-it-now and amp-bruno-collection, sets up CP token exchange for
+  a Common Platform backend, and writes the producer team's hand-off. Resumable and idempotent:
+  re-run with the same short code to see what is done and raise the next PRs. Use when someone asks to "onboard an API", "add an
   API to the marketplace", "add <code> to Try It Now" or "promote <code> to prod".
 ---
 
@@ -29,11 +29,14 @@ source of truth; this skill only automates it. Where the repos have moved on sin
 written, the manual carries a marked "skill note" and the recipe says what to do instead. Environment facts are in `knowledge/environments.md`,
 per-repo recipes in `knowledge/<repo>.md`, failure diagnosis in `knowledge/troubleshooting.md`.
 
-Two rules cost the most when found late:
+Three rules cost the most when found late:
 - **One Entra resource app per API, and a separate one for its sandbox** (`amp-api-<code>`,
   `amp-api-try-<code>`), even if the spec repo pins a shared app today.
 - **Order.** Entra apps before anything that pins an audience; cnp-flux-config (B4) before
   amp-try-it-now's registry (B2), or the Try It Now pod will not start.
+- **A Common Platform backend needs token exchange** (Step 4a). Four repos in sequence, each
+  waiting on the last one's apply, and APIM rejects an API policy that names a fragment the
+  instance does not have. Start it as early as Step 3.
 
 Already decided — apply without asking: own resource apps per API; the producer's service trusts
 the fronting marketplace directory and `amp-api-<code>`; backend path is `https://<host>/<code>`;
@@ -60,6 +63,7 @@ Print:
 |---|---|---|---|---|---|
 | A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares sbox) | … | … |
 | A2 | <spec repo> | … | … | … | … |
+| A2 token exchange | shared-platform-services-infra / central-app-registration / cpp-terraform-federation-credentials | … | … | … | … |
 | A3 | producer | hand-off sent? (ask) | … | … | … |
 | B4 | cnp-flux-config | … | n/a | … | … |
 | A5/B5 | service-api-marketplace | once | | | |
@@ -133,6 +137,23 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
   `hmcts/azure-github-federation-config` trusts the repo. Stop only if they say it does not.
 - `terraform fmt -check -recursive infrastructure`.
 
+## Step 4a — CP token exchange (A2, Common Platform backends only)
+Recipe: `knowledge/cp-token-exchange.md`. Skip entirely unless the backend host is a CP environment
+(`*.cjscp`). APIM validates the consumer's token and then swaps it for a CP token before calling
+the backend; without it the backend refuses every call, while Terraform reports success.
+
+Four PRs in order, each after the previous one has applied:
+1. `shared-platform-services-infra` — `apim_token_exchange_identity_enabled = true` and
+   `token_exchange = {}` for the environment. Gives the identity's principal id.
+2. `central-app-registration` — `amp-cpaccess-consumer-<env>` with a federated credential on that
+   principal id. Gives its client id.
+3. `cpp-terraform-federation-credentials` — that app in `spn_external_consumers` in `vars/mdv.tfvars`,
+   with `<code> = ["app.read"]`.
+4. the spec repo — the `token_exchange` block in `infrastructure/<env>.tfvars`.
+
+Check the fragment exists on the instance before raising 4: a policy naming a missing fragment is
+rejected and the apply fails. sbox and preview have it; demo and prod are per-environment work.
+
 ## Step 5 — Producer hand-off (A3)
 Recipe: `knowledge/producer-handoff.md`. For each producer environment, write the three things the
 producer team must do:
@@ -143,8 +164,9 @@ producer team must do:
 
 Print it for the user to send. If the producer is a CP service deployed from
 `hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. If the service currently trusts CP
-tokens (as dl and pcd do after cp-vp-aks-deploy #174/#181), point out that this conflicts with the
-manual and let the user decide. Never raise `shared-platform-services-infra` changes.
+tokens (as dl and pcd do after cp-vp-aks-deploy #174/#181), hand over the CP tenant and publisher
+audience and configure the swap in Step 4a. Never raise `shared-platform-services-infra` **network**
+changes; its token exchange identity is Step 4a's and is in scope.
 
 ## Step 6 — Flux audiences (B4)
 Recipe: `knowledge/cnp-flux-config.md`. For each Try It Now environment (sbox, demo, prod; not
@@ -232,6 +254,7 @@ Check that the amp-try-it-now image tag includes the Step 8 merge commit. Map an
 - **Prod is confirmed separately**, even when it was in the chosen environments.
 - **Never commit secrets.** Bruno secrets go only in `{{process.env.*}}`.
 - **No AI-attribution lines** in commits or PR bodies in target repos.
-- **Respect the order:** Step 3 before any audience; Step 6 merged before Step 8.
+- **Respect the order:** Step 3 before any audience; Step 6 merged before Step 8; every Step 4a PR
+  applied before the next one is written.
 - On a `gh` permission error, tell the user which repo failed and stop.
 - End every run with the status table, every PR URL, and what to wait for next.
