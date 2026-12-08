@@ -30,13 +30,14 @@ What every existing CP API uses. Take these for a CP producer without asking.
 |---|---|---|---|
 | sbox | `ccp-marketplace.dev.nl.cjscp` | yes: mdv tenant `e2995d11-…`, audience `spn_amp_api_<code>_publisher`, client map `amp-test-external-client` → `amp-cpaccess-consumer-poc-sbox` (`6e2b811a-…`) | CP dev behind the oauth gateway |
 | preview | `ccp-marketplace.sit.nl.cjscp` | yes: same tenant and audience, client map stg `amp-test-external-client` (`e5b947ce-…`) → `amp-cpaccess-consumer-preview` (`7b4c0825-…`) | CP SIT behind the oauth gateway |
-| demo | `sitamp01-appgw.sit.nl.cjscp` | no — demo APIM has no token-exchange identity (shared-platform-services-infra enables it for sbox and dev/preview only) | SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so stg tokens may get 401 — known open issue, raise with the user |
-| prod | `prdamp01-appgw.prd.lv.cjscp` | no | producer prod; check the producer's token trust (A3) |
+| demo | `sitamp01-appgw.sit.nl.cjscp` | needed (mdv); platform layer pending: shared-platform-services-infra #81 | SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so until the swap is in place stg tokens get 401 |
+| aat | ask (CP prp; APIM's private link goes to the prp DMZ WAF) | needed (CP live `77f54315-…`); platform layer not started | only if A2 is wanted in aat |
+| prod | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live `77f54315-…`); platform layer pending: shared-platform-services-infra #80 | the prd ingress trusts the CP live directory only |
 
-Each token exchange also needs the backend-access app granted on the API's publisher in
-`hmcts/cpp-terraform-federation-credentials` `vars/mdv.tfvars` (`spn_external_consumers`), e.g.
-#71 (pcd, rcc, dl), #73 (hrds), #76 (pcr on preview). Applied by an Azure DevOps pipeline, so ask
-the user to confirm the apply.
+Each environment's token exchange needs five layers: platform identity, backend-access app, CP
+grant, `token_exchange` block and producer trust. Values, current status and detection are in
+`token-exchange.md`. CP grants are applied by an Azure DevOps pipeline, so ask the user to confirm
+the apply (mdv examples: #71 for pcd, rcc and dl; #73 for hrds; #76 for pcr on preview).
 
 So the Entra step produces six client ids at most: `amp-api-<code>` and `amp-api-try-<code>` in
 each of the three directories.

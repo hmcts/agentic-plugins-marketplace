@@ -18,15 +18,17 @@ Your host APIM will call:   https://<producer host>/<code>
 2. Token trust — set on the service in this environment
    AUTH_MODE: ENFORCE
    AUTH_ROLES: "app.read"
-   If APIM sends the consumer's token on (prod, and every environment of a non-CP producer):
+   If APIM sends the consumer's token on (every environment of a non-CP producer):
      AUTH_TENANT_ID: "<directory id>"          # API Marketplace directory for <env>
      AUTH_AUDIENCE: "<amp-api-<code> id>"      # bare GUID
-   If APIM swaps it for a CP token (CP producers on sbox and preview):
-     AUTH_TENANT_ID: "e2995d11-9947-4e78-9de6-d44e0603518e"   # CP nonlive (mdv)
-     AUTH_AUDIENCE: "<spn_amp_api_<code>_publisher id>"
-   CP producers on demo: no trust change. demo and preview reach the same SIT pods, so this would
-   conflict with preview's. Raise the open demo token-exchange issue instead (troubleshooting.md).
-   One instance accepts one tenant and audience, so it can be fronted by only one APIM instance.
+   If APIM swaps it for a CP token (CP producers; token-exchange.md):
+     AUTH_TENANT_ID: "e2995d11-9947-4e78-9de6-d44e0603518e"   # dev/SIT (sbox, preview, demo): CP nonlive (mdv)
+                   or "77f54315-6dde-4fe7-9e17-74762c3eb096"   # prp/prd (aat, prod): CP live (mpd)
+     AUTH_AUDIENCE: "<spn_amp_api_<code>_publisher id in that directory>"
+   CP producers on demo: no trust change. demo and preview reach the same SIT pods, which already
+   trust mdv. demo works once its token exchange is in place.
+   One instance accepts one tenant and audience, so every APIM instance in front of it must send
+   the same kind of token.
 
 3. Network
    APIM (SPS VNet, API Marketplace tenant) must reach <producer host> over the private path agreed
@@ -50,11 +52,12 @@ directory (#146, #147, #152, #156), then moved back to CP tokens: #174 (dev) and
 (`spn_amp_api_<code>_publisher`), and added `ingressGateway: oauth`, because "APIM swaps the
 consumer token for a CP token, and the oauth gateway only passes CP tokens".
 
-- dev and SIT behind sbox and preview: CP trust is the **expected** setup (token exchange). Apply
-  the CP branch of the template; nothing to raise.
-- A CP service's **demo or prod** path, where APIM sends the marketplace token on: the manual says
-  the service trusts the marketplace directory, but demo reaches the same SIT pods as preview.
-  Raise this with the user and let them decide; do not guess.
+- CP trust is the **expected** setup in every environment, because APIM swaps the token. Apply the
+  CP branch of the template; nothing to raise. The manual's "trust the marketplace directory" is
+  superseded for CP services.
+- Where an environment's token exchange isn't in place yet (demo, aat and prod on 8 Dec 2026),
+  don't move the pods to the marketplace directory. List the missing layers from
+  `token-exchange.md` instead.
 
 - Branch: `onboard/<code>-cnp-auth-<env>`
 - Title: `AMP-<n> <code> cnp: <what> on <env>`

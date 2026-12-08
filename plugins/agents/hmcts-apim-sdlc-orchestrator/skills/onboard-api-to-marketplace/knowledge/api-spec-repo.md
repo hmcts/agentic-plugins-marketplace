@@ -89,15 +89,18 @@ apis = {
 }
 ```
 
-For a CP producer, take `service_host` from `environments.md` ("CP backends"), and on sbox and
-preview add the token exchange. The repo's `variables.tf` must declare `token_exchange` (dl, pcr
-and hrds do); if it doesn't, copy the variable and the policy fragment wiring from dl first:
+For a CP producer, take `service_host` from `environments.md` ("CP backends"), and add the token
+exchange in every environment whose APIM instance has layer 1 applied (`token-exchange.md`; today
+sbox and preview). Where it isn't applied, leave the block out and report the environment as TODO:
+APIM rejects a policy that includes a fragment the instance doesn't have. The repo's `variables.tf`
+must declare `token_exchange` (dl, pcr and hrds do); if it doesn't, copy the variable and the policy
+fragment wiring from dl first:
 
 ```hcl
-# Swap the consumer's token for a CP token before calling <dev|SIT>.
+# Swap the consumer's token for a CP token before calling <dev|SIT|prp|prd>.
 token_exchange = {
-  tenant_id = "e2995d11-9947-4e78-9de6-d44e0603518e" # CP nonlive (mdv)
-  audience  = "<spn_amp_api_<code>_publisher client id>" # from the repo's sbox.tfvars, or the publisher's apply (below)
+  tenant_id = "<CP directory>" # mdv e2995d11-9947-4e78-9de6-d44e0603518e (sbox, preview, demo); live 77f54315-6dde-4fe7-9e17-74762c3eb096 (aat, prod)
+  audience  = "<spn_amp_api_<code>_publisher client id in that directory>" # mdv: from the repo's sbox.tfvars; live: ask the user
   # "<external consumer client ID>" = "<backend-access app client ID>"
   client_map = {
     "<consumer client id>" = "<backend-access app client id>" # one line, for this environment only
@@ -112,20 +115,25 @@ token_exchange = {
 ```hcl
     "e5b947ce-a761-4373-a437-2e21447d4808" = "7b4c0825-444b-42fd-a2a1-08316b566194" # amp-test-external-client (stg) => amp-cpaccess-consumer-preview
 ```
+`client_map` for **demo** and **aat**: the stg `amp-test-external-client` (`e5b947ce-…`) →
+`amp-cpaccess-consumer-demo` / `-aat` client id (from layer 2's apply; ask the user). For **prod**:
+one line per real prod consumer → `amp-cpaccess-consumer-prod`, plus `reject_unmapped = true`.
+Ask the user for both.
 
-The publisher itself is `spn_publishers.<code>` in `hmcts/cpp-terraform-federation-credentials`
-`vars/mdv.tfvars` (pcr's: `spn_amp_api_pcr_publisher`). If the API has none yet, add it in the same
-PR as the grant below and ask the user for its client id from the apply (Azure DevOps); never guess
-the audience.
+The publisher itself is `spn_publishers.<code>` in `hmcts/cpp-terraform-federation-credentials`,
+in `vars/mdv.tfvars` for sbox, preview and demo and `vars/mpd.tfvars` for aat and prod (pcr's:
+`spn_amp_api_pcr_publisher`; both files have it). If the API has none yet, add it in the same PR
+as the grant below and ask the user for its client id from the apply (Azure DevOps). Never guess
+the audience, and never reuse an mdv id for live.
 
-Then check the backend-access app has `app.read` on the publisher in
-`hmcts/cpp-terraform-federation-credentials` `vars/mdv.tfvars` (`spn_external_consumers`); if not,
-raise that one-line PR too (pcr on preview: #76). Without it SIT answers 401/403.
+Then check the backend-access app has the API's roles on the publisher in that file's
+`spn_external_consumers`; if not, raise that PR too (pcr on preview: #76). Without it the backend
+answers 401/403.
 
-Demo (`sitamp01-appgw.sit.nl.cjscp`, no token exchange) is copied from dl's #27 / pcd's #57; tell
-the user that SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so demo calls may get 401
-until that is resolved. The newest demo example is pcr's #134 (7 Dec 2026). Prod is copied from
-dl's #29.
+Demo (`sitamp01-appgw.sit.nl.cjscp`) is copied from dl's #27 / pcd's #57, with no `token_exchange`
+until demo's layer 1 is applied (shared-platform-services-infra #81). Until then SIT answers 401,
+because its pods trust CP tokens only (cp-vp-aks-deploy #181). The newest demo example is pcr's
+#134 (7 Dec 2026). Prod is copied from dl's #29, and the same rule applies (layer 1 is #80).
 
 Checks on `apis.tf` (fix in the same PR if wrong):
 - The backend URL is composed as `https://<service_host><service_path>` → `https://<host>/<code>`.

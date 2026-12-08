@@ -46,17 +46,19 @@ Three rules cost the most when found late:
 Already decided — apply without asking: own resource apps per API; backend path is
 `https://<host>/<code>`; Try It Now scenarios come from the spec's examples. Producer token trust
 is **not** settled for Common Platform services: since cp-vp-aks-deploy #174 (dev, 30 Nov 2026) and
-#181 (SIT, 1 Dec 2026) the pods trust CP tokens only, and sbox and preview APIM swap the consumer's token for a CP
-token (see `knowledge/producer-handoff.md` and the `token_exchange` block in
-`knowledge/api-spec-repo.md`).
+#181 (SIT, 1 Dec 2026) the pods trust CP tokens only (the prp/prd ingress trusts the CP live
+directory), so for a CP producer APIM must swap the consumer's token for a CP token in **every**
+environment. The swap is an APIM inbound policy built from five layers (platform identity,
+backend-access app, CP grant, the spec repo's `token_exchange` block, producer trust): see
+`knowledge/token-exchange.md` for what each environment needs and how far it has got.
 
-| Environment | APIM instance | Entra directory (external-entra-id tenant) | CP backend | Token exchange | Try It Now |
+| Environment | APIM instance | Entra directory (external-entra-id tenant) | CP backend | Token exchange (8 Dec 2026) | Try It Now |
 |---|---|---|---|---|---|
-| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | yes | yes |
-| preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | yes | no |
-| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | — (A2 optional, only if asked) | no | yes (B4, B3 mandatory) |
-| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | no (see api-spec-repo.md) | yes |
-| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | no | yes |
+| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | yes (CP mdv) | yes |
+| preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | yes (CP mdv) | no |
+| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | — (A2 optional, only if asked; ask for the prp host) | not yet: platform layer not started (CP live) | yes (B4, B3 mandatory) |
+| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | not yet: platform PR open (CP mdv) | yes |
+| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | not yet: platform PR open (CP live) | yes |
 
 The CP backends are what every existing CP API uses (dl, pcd, rcc, slc, cpci, pcr); use them for
 a CP producer without asking, and ask only for a non-CP producer.
@@ -76,7 +78,10 @@ Print:
 | A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares stg) | … | … |
 | CI vars | <spec repo> settings | `AZURE_*_SBOX` | `AZURE_*_PREVIEW` | `AZURE_*_DEMO` | `AZURE_*_PROD` |
 | A2 | <spec repo> | … | … | … | … |
-| token exchange grant | cpp-terraform-federation-credentials `vars/mdv.tfvars` | `amp-cpaccess-consumer-poc-sbox` | `amp-cpaccess-consumer-preview` | n/a | n/a |
+| TX 1 platform identity + fragment | shared-platform-services-infra (report only) | … | … | demo: …; aat: … | … |
+| TX 2 backend-access app | central-app-registration | `amp-cpaccess-consumer-poc-sbox` | `amp-cpaccess-consumer-preview` | demo: …; aat: … | `amp-cpaccess-consumer-prod` |
+| TX 3 CP grant | cpp-terraform-federation-credentials `vars/mdv.tfvars` / `vars/mpd.tfvars` | … | … | demo (mdv): …; aat (mpd): … | (mpd) … |
+| TX 4 `token_exchange` | <spec repo> `<env>.tfvars` | … | … | demo: …; aat (only with A2): … | … |
 | A3 | producer | hand-off sent? (ask) | … | … | … |
 | B4 | cnp-flux-config | … | n/a | … | … |
 | A5/B5 | service-api-marketplace | once | | | |
@@ -85,7 +90,8 @@ Print:
 | A6/B6 | amp-bruno-collection | … | … | … | … |
 
 In the "demo (+aat)" column, B4, B2/B3 and admin import must be done for **both** demo and aat
-(A1/B1 are shared: same stg directory). Report a B4 value of `00000000-0000-0000-0000-000000000000` as "placeholder — TODO", never
+(A1/B1 are shared: same stg directory). The TX rows differ between demo and aat (mdv vs CP live),
+so report them separately. Detection for every TX row is in `knowledge/token-exchange.md`. Report a B4 value of `00000000-0000-0000-0000-000000000000` as "placeholder — TODO", never
 as done.
 
 Then go to the first step whose prerequisites are met. Never redo a row marked done.
@@ -145,10 +151,20 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
 - `entra_tenant_id` = the environment's directory; `entra_client_id` = that directory's
   `amp-api-<code>` id, as a bare GUID.
 - `service_host = "<host>"`, `service_path = "/<code>"`; confirm `apis.tf` composes `https://<host>/<code>`.
-- sbox and preview (CP producers): a `token_exchange` block, the API's CP publisher
-  (`spn_publishers.<code>` in cpp-terraform-federation-credentials `vars/mdv.tfvars`; create it if
-  missing), and the grant for that APIM's backend-access app on it (preview's was missing for pcr
-  until #76; without it SIT answers 401/403).
+- CP producers, every environment: a `token_exchange` block, following
+  `knowledge/token-exchange.md` layer by layer:
+  1. Layer 1 (platform identity and fragment) must be **applied** on that APIM instance. If it
+     isn't, leave `token_exchange` out of that environment, report it as TODO, and never raise the
+     shared-platform-services-infra PR yourself. Today: sbox and preview are done; demo (#81) and
+     prod (#80) are open; aat isn't started.
+  2. Layer 2: `amp-cpaccess-consumer-<env>` exists in central-app-registration (one per instance,
+     shared by every API). If it's missing, raise it with layer 1's `principal_id`.
+  3. Layer 3: the API's CP publisher (`spn_publishers.<code>`) exists in the right CP directory
+     (`vars/mdv.tfvars` for sbox, preview and demo; `vars/mpd.tfvars` for aat and prod; create it
+     if missing), and the backend-access app has the API's roles on it. pcr's preview grant was
+     missing until #76; without it the backend answers 401/403.
+  4. Layer 4: the `token_exchange` block, with `tenant_id`, `audience` (the publisher's id **in
+     that directory**: mdv and mpd ids differ) and `client_map` taken from the table.
 - `apis.tf` passes `api_description = try(local.api_specs[each.key].info.description, null)`.
 - `imports.tf`: repos made from the template import the hand-made sbox product with **sbox ids
   and no condition**, so the first plan of any other environment fails. Re-key it per APIM
@@ -169,21 +185,23 @@ Recipe: `knowledge/producer-handoff.md`. For each producer environment, write th
 producer team must do:
 1. Route `/<code>` to the service.
 2. Token trust: `AUTH_MODE: ENFORCE`, `AUTH_ROLES: "app.read"`, and
-   - where APIM sends the consumer's token on (prod, and every environment of a non-CP producer):
+   - where APIM sends the consumer's token on (every environment of a non-CP producer):
      `AUTH_TENANT_ID` = the fronting marketplace directory, `AUTH_AUDIENCE` = its `amp-api-<code>` id;
-   - where APIM swaps it for a CP token (CP producers on sbox and preview): `AUTH_TENANT_ID` = the
-     CP mdv tenant `e2995d11-…`, `AUTH_AUDIENCE` = `spn_amp_api_<code>_publisher`;
-   - CP producers on **demo**: send no trust change. demo and preview reach the same SIT pods, and
-     one instance accepts one tenant and audience. Point the user to the open demo issue (demo has
-     no token exchange; see `knowledge/troubleshooting.md`) instead.
+   - where APIM swaps it for a CP token (CP producers): `AUTH_TENANT_ID` = that environment's CP
+     directory (mdv `e2995d11-…` for dev/SIT behind sbox, preview and demo; live `77f54315-…` for
+     prp/prd behind aat and prod), `AUTH_AUDIENCE` = `spn_amp_api_<code>_publisher` in that
+     directory;
+   - CP producers on **demo**: send no trust change. demo and preview reach the same SIT pods,
+     which already trust mdv for preview. demo works once its token exchange is in place; until
+     then, point the user to `knowledge/token-exchange.md`.
 3. The network path agreed with the platform team.
 
 Print it for the user to send. If the producer is a CP service deployed from
-`hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. CP trust on the dev and SIT pods
-behind sbox and preview is now the expected setup (token exchange; cp-vp-aks-deploy #174/#181), not
-a conflict. Raise the conflict with the manual only for a CP service's **demo or prod** path, where
-APIM sends the marketplace token on, and let the user decide. Never raise
-`shared-platform-services-infra` changes.
+`hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. CP trust on the CP pods is the
+expected setup in every environment (token exchange; cp-vp-aks-deploy #174/#181), not a conflict
+with the manual. Where an environment's token exchange isn't in place yet (demo, aat, prod
+today), say so in the hand-off and list the missing layers from `knowledge/token-exchange.md`. Never
+raise `shared-platform-services-infra` changes.
 
 ## Step 6 — Flux audiences (B4)
 Recipe: `knowledge/cnp-flux-config.md`. For each environment where amp-try-it-now runs (sbox,
