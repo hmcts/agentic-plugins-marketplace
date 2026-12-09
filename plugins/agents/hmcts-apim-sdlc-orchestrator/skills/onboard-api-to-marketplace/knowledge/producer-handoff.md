@@ -55,8 +55,7 @@ consumer token for a CP token, and the oauth gateway only passes CP tokens".
 - CP trust is the **expected** setup in every environment, because APIM swaps the token. Apply the
   CP branch of the template; nothing to raise. The manual's "trust the marketplace directory" is
   superseded for CP services.
-- Where an environment's token exchange isn't in place yet (demo, aat and prod on 8 Dec 2026),
-  don't move the pods to the marketplace directory. List the missing layers from
+- Where an environment's token exchange isn't in place yet (status in `token-exchange.md`), don't move the pods to the marketplace directory. List the missing layers from
   `token-exchange.md` instead.
 
 - Branch: `onboard/<code>-cnp-auth-<env>`

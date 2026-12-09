@@ -2,10 +2,11 @@
 name: onboard-api-to-marketplace
 description: >
   Onboard any producer's API onto the HMCTS API Marketplace and give it a Try It Now sandbox,
-  in sbox, preview, demo and prod. Follows the AMP onboarding manual (Part A: A1–A6 the API,
+  in sbox, preview, demo, aat and prod. Follows the AMP onboarding manual (Part A: A1–A6 the API,
   Part B: B1–B6 the sandbox): runs the pre-onboarding checklist, then raises the pull requests in
-  order across external-entra-id, the API's spec repository, cnp-flux-config,
-  service-api-marketplace, amp-try-it-now and amp-bruno-collection, and
+  order across external-entra-id, the API's spec repository, central-app-registration,
+  cpp-terraform-federation-credentials, cnp-flux-config, service-api-marketplace, amp-try-it-now
+  and amp-bruno-collection, and
   writes the producer team's hand-off. Resumable and idempotent: re-run with the same short code
   to see what is done and raise the next PRs. Use when someone asks to "onboard an API", "add an
   API to the marketplace", "add <code> to Try It Now" or "promote <code> to prod".
@@ -44,21 +45,21 @@ Three rules cost the most when found late:
   reports it as TODO, and it is replaced once Step 3 has applied in that directory.
 
 Already decided — apply without asking: own resource apps per API; backend path is
-`https://<host>/<code>`; Try It Now scenarios come from the spec's examples. Producer token trust
-is **not** settled for Common Platform services: since cp-vp-aks-deploy #174 (dev, 30 Nov 2026) and
+`https://<service_host>.org.uk/<code>` (`apis.tf` appends `.org.uk`); Try It Now scenarios come from the spec's examples. Producer token trust
+for Common Platform services is settled: since cp-vp-aks-deploy #174 (dev, 30 Nov 2026) and
 #181 (SIT, 1 Dec 2026) the pods trust CP tokens only (the prp/prd ingress trusts the CP live
 directory), so for a CP producer APIM must swap the consumer's token for a CP token in **every**
 environment. The swap is an APIM inbound policy built from five layers (platform identity,
 backend-access app, CP grant, the spec repo's `token_exchange` block, producer trust): see
 `knowledge/token-exchange.md` for what each environment needs and how far it has got.
 
-| Environment | APIM instance | Entra directory (external-entra-id tenant) | CP backend | Token exchange (8 Dec 2026) | Try It Now |
+| Environment | APIM instance | Entra directory (external-entra-id tenant) | CP backend | Token exchange (status: `knowledge/token-exchange.md`) | Try It Now |
 |---|---|---|---|---|---|
-| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | yes (CP mdv) | yes |
-| preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | yes (CP mdv) | no |
-| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | — (A2 optional, only if asked; ask for the prp host) | not yet: platform layer not started (CP live) | yes (B4, B3 mandatory) |
-| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | not yet: platform PR open (CP mdv) | yes |
-| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | not yet: platform PR open (CP live) | yes |
+| sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | needed (CP mdv) | yes |
+| preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | needed (CP mdv) | no |
+| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `prpamp01-appgw.prp.lv.cjscp` (CP prp) | needed (CP live) | yes |
+| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | needed (CP mdv) | yes |
+| prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live) | yes |
 
 The CP backends are what every existing CP API uses (dl, pcd, rcc, slc, cpci, pcr); use them for
 a CP producer without asking, and ask only for a non-CP producer.
@@ -68,31 +69,48 @@ a CP producer without asking, and ask only for a non-CP producer.
 ## Step 0 — Status (every run)
 Collect inputs if not already given in this conversation (Step 1). Then, for each row below, run
 the detection in that repo's knowledge file: a read of the default branch with
-`gh api "repos/hmcts/<repo>/contents/<path>?ref=<default>" --jq .content | base64 -d`, plus
-`gh pr list --repo hmcts/<repo> --head "onboard/<code>-<step>" --state all`.
+`gh api "repos/hmcts/<repo>/contents/<path>?ref=<default>" --jq .content | base64 -d`, plus a
+search for PRs **by short code, not by exact branch**. People name branches freely
+(`onboard/pcr-entra-prod`, `pcr-flux-demo`, `feat/amp-api-pcr`), so an exact `--head` match misses
+open PRs, and the skill then raises duplicates (it missed pcr's open prod Entra PR #88):
+
+```bash
+gh pr list --repo "hmcts/$REPO" --state all --limit 200 \
+  --json number,title,headRefName,state,isDraft,mergedAt \
+  | jq --arg c "$CODE_L" '.[] | select((.headRefName | test("(^|[/_-])" + $c + "([/_-]|$)"; "i"))
+                                    or (.title | test("\\b" + $c + "\\b"; "i")))'
+```
+
+A draft counts as open. Read each match's title and changed files to place it in the right row
+and environment, and report it there as "PR #n open" (or merged). Never raise a PR for a row that
+already has an open one. For the shared token-exchange repos (shared-platform-services-infra,
+central-app-registration) the PR names the environment, not the API: search by `cpaccess` or
+`token exchange in:title` instead (`knowledge/token-exchange.md`).
 
 Print:
 
-| Step | Repo | sbox | preview | demo (+aat) | prod |
-|---|---|---|---|---|---|
-| A1/B1/A4 | external-entra-id | done / PR #n open / to do | (shares stg) | … | … |
-| CI vars | <spec repo> settings | `AZURE_*_SBOX` | `AZURE_*_PREVIEW` | `AZURE_*_DEMO` | `AZURE_*_PROD` |
-| A2 | <spec repo> | … | … | … | … |
-| TX 1 platform identity + fragment | shared-platform-services-infra (report only) | … | … | demo: …; aat: … | … |
-| TX 2 backend-access app | central-app-registration | `amp-cpaccess-consumer-poc-sbox` | `amp-cpaccess-consumer-preview` | demo: …; aat: … | `amp-cpaccess-consumer-prod` |
-| TX 3 CP grant | cpp-terraform-federation-credentials `vars/mdv.tfvars` / `vars/mpd.tfvars` | … | … | demo (mdv): …; aat (mpd): … | (mpd) … |
-| TX 4 `token_exchange` | <spec repo> `<env>.tfvars` | … | … | demo: …; aat (only with A2): … | … |
-| A3 | producer | hand-off sent? (ask) | … | … | … |
-| B4 | cnp-flux-config | … | n/a | … | … |
-| A5/B5 | service-api-marketplace | once | | | |
-| B2/B3 | amp-try-it-now | … | n/a | … | … |
-| admin import | spec repo / amp-try-it-now | … | … | … | … |
-| A6/B6 | amp-bruno-collection | … | … | … | … |
+| Step | Repo | sbox | preview | demo | aat | prod |
+|---|---|---|---|---|---|---|
+| A1/B1/A4 | external-entra-id | done / PR #n open / to do | stg | stg (shared) | stg (shared) | … |
+| CI vars | <spec repo> settings | `AZURE_*_SBOX` | `AZURE_*_PREVIEW` | `AZURE_*_DEMO` | `AZURE_*_AAT` | `AZURE_*_PROD` |
+| A2 | <spec repo> | … | … | … | … | … |
+| TX 1 platform identity + fragment | shared-platform-services-infra (report only) | … | … | … | … | … |
+| TX 2 backend-access app | central-app-registration `amp-cpaccess-consumer-<env>` | … | … | … | … | … |
+| TX 3 CP grant | cpp-terraform-federation-credentials | mdv … | mdv … | mdv … | mpd … | mpd … |
+| TX 4 `token_exchange` | <spec repo> `<env>.tfvars` | … | … | … | … | … |
+| A3 | producer | hand-off sent? (ask) | … | … | … | … |
+| B4 | cnp-flux-config | … | n/a | … | … | … |
+| A5/B5 | service-api-marketplace | once | | | | |
+| B2/B3 | amp-try-it-now | … | n/a | … | … | … |
+| admin import | spec repo / amp-try-it-now | … | … | … | … | … |
+| A6/B6 | amp-bruno-collection | `SANDBOX.bru` | `PREVIEW.bru` (A6 only) | `DEMO.bru` | `AAT.bru` | `PROD.bru` once it exists |
 
-In the "demo (+aat)" column, B4, B2/B3 and admin import must be done for **both** demo and aat
-(A1/B1 are shared: same stg directory). The TX rows differ between demo and aat (mdv vs CP live),
-so report them separately. Detection for every TX row is in `knowledge/token-exchange.md`. Report a B4 value of `00000000-0000-0000-0000-000000000000` as "placeholder — TODO", never
-as done.
+A1/B1 are shared by preview, demo and aat (same stg directory). Every other row is per APIM
+instance, and every row is required in every chosen environment, aat included. Detection for
+every TX row is in `knowledge/token-exchange.md`; for A2 in `knowledge/api-spec-repo.md`; for
+A6/B6 in `knowledge/amp-bruno-collection.md`.
+Report a B4 value of `00000000-0000-0000-0000-000000000000` as "placeholder — TODO", never as
+done.
 
 Then go to the first step whose prerequisites are met. Never redo a row marked done.
 
@@ -107,7 +125,7 @@ state does not persist between tool calls.
 | short code `CODE_L` | `^[a-z]{2,6}$`; upper-case form `CODE_U` derived |
 | APIM product id | `^[a-z0-9-]{3,60}$`; sandbox product is `try-it-now-<product id>` |
 | backend host per env | hostname, no scheme or path; demo must be a non-live producer env. For a CP producer take the CP backend column above and don't ask. If a non-CP host is unknown, ask, and carry on with the other environments meanwhile; list the parked one in every status table until answered |
-| environments | subset of `sbox preview demo prod` (default all) |
+| environments | subset of `sbox preview demo aat prod` (default all; aat is required whenever demo is chosen, because amp-try-it-now runs there) |
 | API title, spec repo (`hmcts/api-cp-*`), domain, platform, Jira key | non-empty; spec repo must exist (`gh repo view`) |
 
 Pass every value into scripts via `export` and read it with `os.environ` inside a quoted
@@ -150,13 +168,16 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
   in `product_access_control_groups`.
 - `entra_tenant_id` = the environment's directory; `entra_client_id` = that directory's
   `amp-api-<code>` id, as a bare GUID.
-- `service_host = "<host>"`, `service_path = "/<code>"`; confirm `apis.tf` composes `https://<host>/<code>`.
+- `service_host = "<host>"` **without** `.org.uk`, `service_path = "/<code>"`; confirm `apis.tf`
+  composes `https://${service_host}.org.uk${service_path}`, as dl, pcr and hrds do. Don't "fix" it
+  to drop `.org.uk`.
 - CP producers, every environment: a `token_exchange` block, following
   `knowledge/token-exchange.md` layer by layer:
   1. Layer 1 (platform identity and fragment) must be **applied** on that APIM instance. If it
-     isn't, leave `token_exchange` out of that environment, report it as TODO, and never raise the
-     shared-platform-services-infra PR yourself. Today: sbox and preview are done; demo (#81) and
-     prod (#80) are open; aat isn't started.
+     isn't, leave `token_exchange` out of that environment, report layers 1–4 as TODO for it, skip
+     items 2–4 there (layer 2 needs layer 1's `principal_id`, layer 3 needs layer 2's client id),
+     and never raise the shared-platform-services-infra PR yourself. Current status per instance
+     is in `knowledge/token-exchange.md`.
   2. Layer 2: `amp-cpaccess-consumer-<env>` exists in central-app-registration (one per instance,
      shared by every API). If it's missing, raise it with layer 1's `principal_id`.
   3. Layer 3: the API's CP publisher (`spn_publishers.<code>`) exists in the right CP directory
@@ -266,9 +287,13 @@ One PR per repo, batching the environments that are ready.
 
 ## Step 10 — Bruno collection (A6, B6)
 Recipe: `knowledge/amp-bruno-collection.md`. Once Step 3 has applied, add:
-- the `<code>` folder, with a `folder.bru` docs block
-- `cnp/try-it-now/<CODE_U>` requests: scenarios, token, gateway calls, and the 401/403 cases
-- `<code>`-prefixed variables in every environment file, and `.env.example` entries
+- `cnp/CP/<CODE_U>` (the real API, A6) and `cnp/try-it-now/<CODE_U>` (the sandbox, B6) folders,
+  each with a `folder.bru` docs block: token, gateway calls, scenarios, and the 401/403 cases
+- variables in the environment file of **every** chosen environment: `SANDBOX.bru`, `PREVIEW.bru`,
+  `DEMO.bru`, `AAT.bru`, and `PROD.bru` for prod once that file exists. `PREVIEW.bru` gets only the
+  real-API (`cp*`) variables, because preview has no Try It Now. A later PR that adds an
+  environment adds that environment's file.
+- `.env.example` entries for every new secret
 - assertions on response bodies, not just status codes
 
 Follow whatever naming is on the default branch at the time.
@@ -278,7 +303,7 @@ For each environment, print the commands from the manual's "Verify end to end", 
 1. `/scenarios` with a subscription key only
 2. mint a token
 3. decode it and check `aud`, `iss` and `roles`
-4. call `amp/try/<code>` and `amp/<code>`
+4. call `amp/try/<code>` (not preview) and `amp/<code>`, in sbox, preview, demo, aat and prod
 5. the developer portal of every environment lists the **real** API, not just the sandbox:
    `curl -s "https://<portal>/developer/apis?api-version=2022-04-01-preview"` shows `amp/<code>`
    as well as `amp/try/<code>`. The marketplace website lists an API as soon as its catalogue row

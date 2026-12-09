@@ -182,6 +182,11 @@ plus the network path between the two tenants. APIM gets a 404 or a 500 until al
    ```
    A service instance accepts one tenant and audience, so each producer environment can be fronted
    by only one APIM instance per API.
+
+   > **Skill note:** superseded for Common Platform services. Their pods trust CP tokens only
+   > (cp-vp-aks-deploy #174/#181; prp/prd trust the CP live directory), and APIM swaps the
+   > consumer's token for a CP token. Set `AUTH_TENANT_ID` to the environment's CP directory and
+   > `AUTH_AUDIENCE` to `spn_amp_api_<code>_publisher`. See `token-exchange.md` and `producer-handoff.md`.
 3. **Network.** APIM sits on the SPS VNet in the API Marketplace tenant. Reaching a gateway in the
    producer's tenant needs a private path agreed with the platform team before any pull request —
    typically a cross-tenant VNet peering declared in `shared-platform-services-infra`, with matching

@@ -8,10 +8,11 @@
 | demo | `sps-api-mgmt-demo` | `rg-sps-platform-demo` | DTS-SPS-DEMO | stg `db827888-77df-4707-b3d9-24a3dfe32889` (`tenants/stg`) | yes | A non-live environment with no live data |
 | prod | `sps-api-mgmt-prod` | `rg-sps-platform-prod` | DTS-SPS-PROD | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` (`tenants/prod`) | yes | The producer's production |
 
-The skill's default scope is **sbox, preview, demo, prod**. aat shares the stg directory with demo.
-Publishing the API itself in aat (A2) is optional — only if the user asks — but amp-try-it-now runs
-in aat with `AUTH_KEY_SOURCE: ENTRA`, so its Flux audience (B4), its `apim/aat.tfvars` entry (B3)
-and its administrators import are **mandatory**, using demo's stg ids.
+The skill's default scope is **sbox, preview, demo, aat, prod**. aat shares the stg directory with
+preview and demo, so it reuses their stg ids. Every step runs in aat as in demo: A2 (the API itself,
+with token exchange to CP prp), Flux audience (B4), `apim/aat.tfvars` (B3), administrators imports
+and Bruno (`AAT.bru`). The first API in aat was slc (api-cp-crime-schedulingandlisting-courtschedule
+`amp/infrastructure/aat.tfvars`).
 
 ## Directory → environments (client ids are shared within a directory)
 - `tenants/sbox` → sbox
@@ -30,9 +31,9 @@ What every existing CP API uses. Take these for a CP producer without asking.
 |---|---|---|---|
 | sbox | `ccp-marketplace.dev.nl.cjscp` | yes: mdv tenant `e2995d11-…`, audience `spn_amp_api_<code>_publisher`, client map `amp-test-external-client` → `amp-cpaccess-consumer-poc-sbox` (`6e2b811a-…`) | CP dev behind the oauth gateway |
 | preview | `ccp-marketplace.sit.nl.cjscp` | yes: same tenant and audience, client map stg `amp-test-external-client` (`e5b947ce-…`) → `amp-cpaccess-consumer-preview` (`7b4c0825-…`) | CP SIT behind the oauth gateway |
-| demo | `sitamp01-appgw.sit.nl.cjscp` | needed (mdv); platform layer pending: shared-platform-services-infra #81 | SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so until the swap is in place stg tokens get 401 |
-| aat | ask (CP prp; APIM's private link goes to the prp DMZ WAF) | needed (CP live `77f54315-…`); platform layer not started | only if A2 is wanted in aat |
-| prod | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live `77f54315-…`); platform layer pending: shared-platform-services-infra #80 | the prd ingress trusts the CP live directory only |
+| demo | `sitamp01-appgw.sit.nl.cjscp` | needed (mdv) | SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so until the swap is in place stg tokens get 401 |
+| aat | `prpamp01-appgw.prp.lv.cjscp` | needed (CP live `77f54315-…`) | CP prp; APIM's private link goes to the prp DMZ WAF. As in slc's `aat.tfvars` |
+| prod | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live `77f54315-…`) | the prd ingress trusts the CP live directory only |
 
 Each environment's token exchange needs five layers: platform identity, backend-access app, CP
 grant, `token_exchange` block and producer trust. Values, current status and detection are in

@@ -5,7 +5,8 @@ import), #61 (prod); api-cp-crime-defendant-details #25 (sbox pin), #27 (demo), 
 import), #29 (prod).
 
 ## Files
-- `infrastructure/<env>.tfvars` — one per environment: `sbox`, `preview`, `demo`, `prod`
+- `infrastructure/<env>.tfvars` — one per environment: `sbox`, `preview`, `demo`, `aat`, `prod`
+  (aat example: api-cp-crime-schedulingandlisting-courtschedule `amp/infrastructure/aat.tfvars`)
 - `infrastructure/apis.tf` — check, and add `api_description` if missing
 - `infrastructure/imports.tf` — administrators group imports (Step 9)
 - `.github/workflows/terraform-*.yaml` — read only; check how the matrix is built and whether prod
@@ -51,12 +52,24 @@ filenames, so adding `<env>.tfvars` without its variables breaks the pipeline. W
    Ask first: it changes another repo's settings.
 
 ## Detect
+Step 0 runs before Step 3's ids are collected, so don't compare against an id you don't have.
+Read what each file pins instead:
 ```bash
-for e in sbox preview demo prod; do
-  gh api "repos/hmcts/$SPEC_REPO/contents/infrastructure/$e.tfvars" --jq .content 2>/dev/null \
-    | base64 -d | grep -q "entra_client_id *= *\"$AMP_API_ID_FOR_ENV\"" && echo "$e DONE" || echo "$e TODO"
+for e in sbox preview demo aat prod; do
+  pin=$(gh api "repos/hmcts/$SPEC_REPO/contents/infrastructure/$e.tfvars" --jq .content 2>/dev/null \
+    | base64 -d 2>/dev/null | sed -nE 's/^entra_client_id *= *"([0-9a-f-]{36})".*/\1/p')
+  echo "$e ${pin:-MISSING}"
 done
 ```
+Then classify each environment:
+- **MISSING**: TODO.
+- **Pinned, ids confirmed** (Step 3 done in this conversation): DONE if the pin equals that
+  directory's `amp-api-<code>` id, else TODO (repoint).
+- **Pinned, ids not confirmed yet**: "present (id unconfirmed)". Never DONE. Cross-check it:
+  preview, demo and aat (all stg) must pin the **same** id; it must differ from the sbox and prod
+  pins; it must not be a known shared app (`hmcts-api-marketplace`, or the shared demo app
+  `30288840-…`); and it should match the A1 id elsewhere (the Bruno `cpAudience<Code>` in that
+  environment's file, or the `# amp-api-<code>` comment). Any mismatch is TODO.
 A tfvars file that exists but pins a different `entra_client_id` (e.g. the old shared
 `hmcts-api-marketplace` app) is TODO: repoint it.
 
@@ -90,8 +103,8 @@ apis = {
 ```
 
 For a CP producer, take `service_host` from `environments.md` ("CP backends"), and add the token
-exchange in every environment whose APIM instance has layer 1 applied (`token-exchange.md`; today
-sbox and preview). Where it isn't applied, leave the block out and report the environment as TODO:
+exchange in every environment whose APIM instance has layer 1 applied (status in
+`token-exchange.md`). Where it isn't applied, leave the block out and report the environment as TODO:
 APIM rejects a policy that includes a fragment the instance doesn't have. The repo's `variables.tf`
 must declare `token_exchange` (dl, pcr and hrds do); if it doesn't, copy the variable and the policy
 fragment wiring from dl first:
@@ -131,12 +144,14 @@ Then check the backend-access app has the API's roles on the publisher in that f
 answers 401/403.
 
 Demo (`sitamp01-appgw.sit.nl.cjscp`) is copied from dl's #27 / pcd's #57, with no `token_exchange`
-until demo's layer 1 is applied (shared-platform-services-infra #81). Until then SIT answers 401,
+until demo's layer 1 is applied (`token-exchange.md`). Until then SIT answers 401,
 because its pods trust CP tokens only (cp-vp-aks-deploy #181). The newest demo example is pcr's
-#134 (7 Dec 2026). Prod is copied from dl's #29, and the same rule applies (layer 1 is #80).
+#134 (7 Dec 2026). Prod is copied from dl's #29, and the same rule applies.
 
 Checks on `apis.tf` (fix in the same PR if wrong):
-- The backend URL is composed as `https://<service_host><service_path>` → `https://<host>/<code>`.
+- The backend URL is composed as `https://${service_host}.org.uk${service_path}`, so
+  `service_host` has no `.org.uk` (dl, pcr, hrds and slc all do this). Don't change a working
+  `apis.tf`.
 - The API resource sets `subscription_required` (product alone is not enough).
 - `api_description = try(local.api_specs[each.key].info.description, null)` is passed.
 - The policy's validate-jwt pins `aud` = `entra_client_id`, `iss` =
@@ -147,7 +162,7 @@ Run `terraform fmt -check -recursive infrastructure` (re-align `=` after any edi
 ## PR
 - Branch: `onboard/<code>-apim` (prod alone: `onboard/<code>-apim-prod`)
 - Title: `AMP-<n>: register <code> in APIM for <envs>`
-- Body: What (product, API, path `amp/<code>`, backend `https://<host>/<code>`, audience per env with
+- Body: What (product, API, path `amp/<code>`, backend `https://<host>.org.uk/<code>`, audience per env with
   the external-entra-id PR), Why (A2), How to test (Terraform plan per env; after apply,
   `/developer/apis` on the portal lists it), and a warning that the first apply will fail on the
   administrators group and needs the import PR.
