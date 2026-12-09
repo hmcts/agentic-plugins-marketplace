@@ -68,7 +68,7 @@ Notes:
   DMZ WAF, SIT intermediate CA). demo calls `sitamp01-appgw.sit.nl.cjscp` and has neither. A CP
   token there should be accepted, but it is untested: if it isn't, demo also needs preview's
   network and CA setup (platform).
-- **aat**: required, like every other environment. Backend `prpamp01-appgw.prp.lv.cjscp` (CP prp).
+- **aat**: required, like every other environment. Backend `ccp-marketplace.prp.lv.cjscp` (CP prp oauth gateway, which passes CP tokens only).
   Until aat's layer 1 is applied, write `token_exchange = null` with a comment, as slc's
   `aat.tfvars` does, and report layers 1–4 as TODO.
 - **prod**: required. Prefer `reject_unmapped = true`, so a consumer with no backend-access app mapping gets 403

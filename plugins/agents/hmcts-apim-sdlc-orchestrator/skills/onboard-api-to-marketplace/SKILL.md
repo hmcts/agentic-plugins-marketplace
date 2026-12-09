@@ -57,7 +57,7 @@ backend-access app, CP grant, the spec repo's `token_exchange` block, producer t
 |---|---|---|---|---|---|
 | sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | needed (CP mdv) | yes |
 | preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | needed (CP mdv) | no |
-| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `prpamp01-appgw.prp.lv.cjscp` (CP prp) | needed (CP live) | yes |
+| aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.prp.lv.cjscp` (CP prp) | needed (CP live) | yes |
 | demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | needed (CP mdv) | yes |
 | prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live) | yes |
 

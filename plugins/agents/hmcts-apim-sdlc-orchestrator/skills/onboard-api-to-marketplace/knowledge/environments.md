@@ -32,7 +32,7 @@ What every existing CP API uses. Take these for a CP producer without asking.
 | sbox | `ccp-marketplace.dev.nl.cjscp` | yes: mdv tenant `e2995d11-…`, audience `spn_amp_api_<code>_publisher`, client map `amp-test-external-client` → `amp-cpaccess-consumer-poc-sbox` (`6e2b811a-…`) | CP dev behind the oauth gateway |
 | preview | `ccp-marketplace.sit.nl.cjscp` | yes: same tenant and audience, client map stg `amp-test-external-client` (`e5b947ce-…`) → `amp-cpaccess-consumer-preview` (`7b4c0825-…`) | CP SIT behind the oauth gateway |
 | demo | `sitamp01-appgw.sit.nl.cjscp` | needed (mdv) | SIT pods trust CP tokens only since cp-vp-aks-deploy #181, so until the swap is in place stg tokens get 401 |
-| aat | `prpamp01-appgw.prp.lv.cjscp` | needed (CP live `77f54315-…`) | CP prp; APIM's private link goes to the prp DMZ WAF. As in slc's `aat.tfvars` |
+| aat | `ccp-marketplace.prp.lv.cjscp` | needed (CP live `77f54315-…`) | CP prp behind the oauth gateway (pcr #139); APIM's private link goes to the prp DMZ WAF. slc's `aat.tfvars` still uses `prpamp01-appgw.prp.lv.cjscp`: don't copy it |
 | prod | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live `77f54315-…`) | the prd ingress trusts the CP live directory only |
 
 Each environment's token exchange needs five layers: platform identity, backend-access app, CP
