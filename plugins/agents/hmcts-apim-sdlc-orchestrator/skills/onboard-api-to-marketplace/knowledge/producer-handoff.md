@@ -22,11 +22,12 @@ Your host APIM will call:   https://<producer host>/<code>
      AUTH_TENANT_ID: "<directory id>"          # API Marketplace directory for <env>
      AUTH_AUDIENCE: "<amp-api-<code> id>"      # bare GUID
    If APIM swaps it for a CP token (CP producers; token-exchange.md):
-     AUTH_TENANT_ID: "e2995d11-9947-4e78-9de6-d44e0603518e"   # dev/SIT (sbox, preview, demo): CP nonlive (mdv)
+     AUTH_TENANT_ID: "e2995d11-9947-4e78-9de6-d44e0603518e"   # dev/SIT (sbox, preview): CP nonlive (mdv)
                    or "77f54315-6dde-4fe7-9e17-74762c3eb096"   # prp/prd (aat, prod): CP live (mpd)
      AUTH_AUDIENCE: "<spn_amp_api_<code>_publisher id in that directory>"
    CP producers on demo: no trust change. demo and preview reach the same SIT pods, which already
-   trust mdv. demo works once its token exchange is in place.
+   trust mdv. Token exchange isn't supported on demo, so demo's amp/<code> answers 401 for a
+   CP producer (known limitation; Try It Now still works).
    One instance accepts one tenant and audience, so every APIM instance in front of it must send
    the same kind of token.
 

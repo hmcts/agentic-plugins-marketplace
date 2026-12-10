@@ -51,26 +51,29 @@ there first if it's missing.
 
 ## Per APIM instance
 
-| | sbox | preview | demo | aat | prod |
-|---|---|---|---|---|---|
-| APIM instance | `sps-api-mgmt-sbox` | `sps-api-mgmt-preview` | `sps-api-mgmt-demo` | `sps-api-mgmt-aat` | `sps-api-mgmt-prod` |
-| Layer 1: platform env file | `environments/sbox/sbox.tfvars` | `environments/dev/dev.tfvars` | `environments/demo/demo.tfvars` | `environments/stg/stg.tfvars` (`subscription = "aat"`) | `environments/prod/prod.tfvars` |
-| Layer 1 status (8 Dec 2026) | done (#68, #73, #74) | done (#76) | PR #81 open (AMP-1324) | not started | PR #80 open; it also switches `azure-pipeline.yaml` to the `-WIF` service connections (not yet on master) and overlaps open #82 (`azurerm-sandbox`) |
-| Layer 2: backend-access app | `amp-cpaccess-consumer-poc-sbox` `6e2b811a-29f0-40a3-9af8-2ad42c62d0cd` | `amp-cpaccess-consumer-preview` `7b4c0825-444b-42fd-a2a1-08316b566194` | `amp-cpaccess-consumer-demo` (to create) | `amp-cpaccess-consumer-aat` (to create) | `amp-cpaccess-consumer-prod` (to create) |
-| CP directory (`tenant_id`) | mdv `e2995d11-9947-4e78-9de6-d44e0603518e` | mdv | mdv | **live (mpd)** `77f54315-6dde-4fe7-9e17-74762c3eb096` | **live (mpd)** `77f54315-6dde-4fe7-9e17-74762c3eb096` |
-| Layer 3 file | `vars/mdv.tfvars` | `vars/mdv.tfvars` | `vars/mdv.tfvars` | `vars/mpd.tfvars` (no `spn_external_consumers` yet: the first aat or prod grant creates the map) | `vars/mpd.tfvars` (same) |
-| `audience` | mdv `spn_amp_api_<code>_publisher` id | same | same | **mpd** `spn_amp_api_<code>_publisher` id: a different app from mdv's, ask the user | same as aat |
-| CP environment behind it | dev | SIT | SIT | prp (pre-prod; APIM's private link goes to the prp DMZ WAF) | prd |
-| `client_map` consumer | `amp-test-external-client` `378a2954-c99b-4f8d-a35b-e0e70ecd3ea5` | stg `amp-test-external-client` `e5b947ce-a761-4373-a437-2e21447d4808` | stg `e5b947ce-…` | stg `e5b947ce-…` | each real prod consumer's client id (prod has no `amp-test-external-client`): ask the user |
+**demo is not supported for token exchange** (decided Dec 2026; shared-platform-services-infra #81
+was closed unmerged). Never plan, detect as TODO or raise any layer for demo, and never add
+`token_exchange` to a `demo.tfvars`. Report demo's TX rows as "n/a (not supported)".
+
+| | sbox | preview | aat | prod |
+|---|---|---|---|---|
+| APIM instance | `sps-api-mgmt-sbox` | `sps-api-mgmt-preview` | `sps-api-mgmt-aat` | `sps-api-mgmt-prod` |
+| Layer 1: platform env file | `environments/sbox/sbox.tfvars` | `environments/dev/dev.tfvars` | `environments/stg/stg.tfvars` (`subscription = "aat"`) | `environments/prod/prod.tfvars` |
+| Layer 1 status (10 Dec 2026) | done (#68, #73, #74) | done (#76) | done (#84; identity `sps-api-mgmt-token-exchange-aat`, principal_id `94712423-fb0d-4bae-94a3-e3868df9af6c`) | PR #80 open; it also switches `azure-pipeline.yaml` to the `-WIF` service connections (not yet on master) and overlaps open #82 (`azurerm-sandbox`) |
+| Layer 2: backend-access app | `amp-cpaccess-consumer-poc-sbox` `6e2b811a-29f0-40a3-9af8-2ad42c62d0cd` | `amp-cpaccess-consumer-preview` `7b4c0825-444b-42fd-a2a1-08316b566194` | `amp-cpaccess-consumer-aat` `ef4a0734-74dc-463f-80e0-a960cac8054b` (central-app-registration #312) | `amp-cpaccess-consumer-prod` (to create) |
+| CP directory (`tenant_id`) | mdv `e2995d11-9947-4e78-9de6-d44e0603518e` | mdv | **live (mpd)** `77f54315-6dde-4fe7-9e17-74762c3eb096` | **live (mpd)** `77f54315-6dde-4fe7-9e17-74762c3eb096` |
+| Layer 3 file | `vars/mdv.tfvars` | `vars/mdv.tfvars` | `vars/mpd.tfvars` (`spn_external_consumers` created by #78 for aat: add to it) | `vars/mpd.tfvars` (same) |
+| `audience` | mdv `spn_amp_api_<code>_publisher` id | same | **mpd** `spn_amp_api_<code>_publisher` id: a different app from mdv's, ask the user | same as aat |
+| CP environment behind it | dev | SIT | prp (pre-prod; APIM's private link goes to the prp DMZ WAF) | prd |
+| `client_map` consumer | `amp-test-external-client` `378a2954-c99b-4f8d-a35b-e0e70ecd3ea5` | stg `amp-test-external-client` `e5b947ce-a761-4373-a437-2e21447d4808` | stg `e5b947ce-…` | each real prod consumer's client id (prod has no `amp-test-external-client`): ask the user |
 
 Notes:
-- **demo**: preview reaches SIT through `ccp-marketplace.sit.nl.cjscp` (private endpoint to the SIT
-  DMZ WAF, SIT intermediate CA). demo calls `sitamp01-appgw.sit.nl.cjscp` and has neither. A CP
-  token there should be accepted, but it is untested: if it isn't, demo also needs preview's
-  network and CA setup (platform).
+- **demo**: not supported (above). APIM sends the consumer's stg token to `sitamp01-appgw.sit.nl.cjscp`
+  unchanged, and SIT pods trust CP tokens only (cp-vp-aks-deploy #181), so for a CP producer demo's
+  `amp/<code>` answers 401. That's expected: say so in the report and hand-off, don't try to fix it.
 - **aat**: required, like every other environment. Backend `ccp-marketplace.prp.lv.cjscp` (CP prp oauth gateway, which passes CP tokens only).
-  Until aat's layer 1 is applied, write `token_exchange = null` with a comment, as slc's
-  `aat.tfvars` does, and report layers 1–4 as TODO.
+  Until layer 3 is applied and the mpd publisher id is known, write `token_exchange = null` with a
+  comment (pcr #137, hrds #132) and report the missing layers as TODO.
 - **prod**: required. Prefer `reject_unmapped = true`, so a consumer with no backend-access app mapping gets 403
   instead of a CP 401. Ask the user to confirm it. Prod is confirmed separately (Rules).
 

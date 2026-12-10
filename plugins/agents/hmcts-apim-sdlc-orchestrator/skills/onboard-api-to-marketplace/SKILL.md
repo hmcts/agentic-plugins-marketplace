@@ -58,7 +58,7 @@ backend-access app, CP grant, the spec repo's `token_exchange` block, producer t
 | sbox | sps-api-mgmt-sbox | sbox `d44f885c-4fac-47bf-afde-d7d861ec4d7b` | `ccp-marketplace.dev.nl.cjscp` | needed (CP mdv) | yes |
 | preview | sps-api-mgmt-preview | **stg** `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.sit.nl.cjscp` | needed (CP mdv) | no |
 | aat | sps-api-mgmt-aat | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `ccp-marketplace.prp.lv.cjscp` (CP prp) | needed (CP live) | yes |
-| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | needed (CP mdv) | yes |
+| demo | sps-api-mgmt-demo | stg `db827888-77df-4707-b3d9-24a3dfe32889` | `sitamp01-appgw.sit.nl.cjscp` | **not supported** | yes |
 | prod | sps-api-mgmt-prod | prod `0d0315f6-3c04-4edb-ac37-b05f580cc122` | `prdamp01-appgw.prd.lv.cjscp` | needed (CP live) | yes |
 
 The CP backends are what every existing CP API uses (dl, pcd, rcc, slc, cpci, pcr); use them for
@@ -94,10 +94,10 @@ Print:
 | A1/B1/A4 | external-entra-id | done / PR #n open / to do | stg | stg (shared) | stg (shared) | … |
 | CI vars | <spec repo> settings | `AZURE_*_SBOX` | `AZURE_*_PREVIEW` | `AZURE_*_DEMO` | `AZURE_*_AAT` | `AZURE_*_PROD` |
 | A2 | <spec repo> | … | … | … | … | … |
-| TX 1 platform identity + fragment | shared-platform-services-infra (report only) | … | … | … | … | … |
-| TX 2 backend-access app | central-app-registration `amp-cpaccess-consumer-<env>` | … | … | … | … | … |
-| TX 3 CP grant | cpp-terraform-federation-credentials | mdv … | mdv … | mdv … | mpd … | mpd … |
-| TX 4 `token_exchange` | <spec repo> `<env>.tfvars` | … | … | … | … | … |
+| TX 1 platform identity + fragment | shared-platform-services-infra (report only) | … | … | n/a | … | … |
+| TX 2 backend-access app | central-app-registration `amp-cpaccess-consumer-<env>` | … | … | n/a | … | … |
+| TX 3 CP grant | cpp-terraform-federation-credentials | mdv … | mdv … | n/a | mpd … | mpd … |
+| TX 4 `token_exchange` | <spec repo> `<env>.tfvars` | … | … | n/a | … | … |
 | A3 | producer | hand-off sent? (ask) | … | … | … | … |
 | B4 | cnp-flux-config | … | n/a | … | … | … |
 | A5/B5 | service-api-marketplace | once | | | | |
@@ -107,7 +107,7 @@ Print:
 
 A1/B1 are shared by preview, demo and aat (same stg directory). Every other row is per APIM
 instance, and every row is required in every chosen environment, aat included. Detection for
-every TX row is in `knowledge/token-exchange.md`; for A2 in `knowledge/api-spec-repo.md`; for
+every TX row is in `knowledge/token-exchange.md` (demo's TX rows are always "n/a (not supported)"); for A2 in `knowledge/api-spec-repo.md`; for
 A6/B6 in `knowledge/amp-bruno-collection.md`.
 Report a B4 value of `00000000-0000-0000-0000-000000000000` as "placeholder — TODO", never as
 done.
@@ -173,6 +173,8 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
   to drop `.org.uk`.
 - CP producers, every environment: a `token_exchange` block, following
   `knowledge/token-exchange.md` layer by layer:
+  0. **demo: skip token exchange entirely** (not supported): no layers, no `token_exchange` in
+     `demo.tfvars`.
   1. Layer 1 (platform identity and fragment) must be **applied** on that APIM instance. If it
      isn't, leave `token_exchange` out of that environment, report layers 1–4 as TODO for it, skip
      items 2–4 there (layer 2 needs layer 1's `principal_id`, layer 3 needs layer 2's client id),
@@ -181,7 +183,7 @@ Recipe: `knowledge/api-spec-repo.md`. In the spec repo, one `infrastructure/<env
   2. Layer 2: `amp-cpaccess-consumer-<env>` exists in central-app-registration (one per instance,
      shared by every API). If it's missing, raise it with layer 1's `principal_id`.
   3. Layer 3: the API's CP publisher (`spn_publishers.<code>`) exists in the right CP directory
-     (`vars/mdv.tfvars` for sbox, preview and demo; `vars/mpd.tfvars` for aat and prod; create it
+     (`vars/mdv.tfvars` for sbox and preview; `vars/mpd.tfvars` for aat and prod; create it
      if missing), and the backend-access app has the API's roles on it. pcr's preview grant was
      missing until #76; without it the backend answers 401/403.
   4. Layer 4: the `token_exchange` block, with `tenant_id`, `audience` (the publisher's id **in
@@ -209,19 +211,19 @@ producer team must do:
    - where APIM sends the consumer's token on (every environment of a non-CP producer):
      `AUTH_TENANT_ID` = the fronting marketplace directory, `AUTH_AUDIENCE` = its `amp-api-<code>` id;
    - where APIM swaps it for a CP token (CP producers): `AUTH_TENANT_ID` = that environment's CP
-     directory (mdv `e2995d11-…` for dev/SIT behind sbox, preview and demo; live `77f54315-…` for
+     directory (mdv `e2995d11-…` for dev/SIT behind sbox and preview; live `77f54315-…` for
      prp/prd behind aat and prod), `AUTH_AUDIENCE` = `spn_amp_api_<code>_publisher` in that
      directory;
    - CP producers on **demo**: send no trust change. demo and preview reach the same SIT pods,
-     which already trust mdv for preview. demo works once its token exchange is in place; until
-     then, point the user to `knowledge/token-exchange.md`.
+     which trust mdv for preview. Token exchange isn't supported on demo, so demo's `amp/<code>`
+     answers 401 for a CP producer: state that as a known limitation (Try It Now still works).
 3. The network path agreed with the platform team.
 
 Print it for the user to send. If the producer is a CP service deployed from
 `hmcts/cp-vp-aks-deploy` and the user asks, raise that PR too. CP trust on the CP pods is the
 expected setup in every environment (token exchange; cp-vp-aks-deploy #174/#181), not a conflict
-with the manual. Where an environment's token exchange isn't in place yet (demo, aat, prod
-today), say so in the hand-off and list the missing layers from `knowledge/token-exchange.md`. Never
+with the manual. Where an environment's token exchange isn't in place yet (aat, prod today;
+demo never, as it's not supported), say so in the hand-off and list the missing layers from `knowledge/token-exchange.md`. Never
 raise `shared-platform-services-infra` changes.
 
 ## Step 6 — Flux audiences (B4)

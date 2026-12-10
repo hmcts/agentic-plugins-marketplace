@@ -112,7 +112,7 @@ fragment wiring from dl first:
 ```hcl
 # Swap the consumer's token for a CP token before calling <dev|SIT|prp|prd>.
 token_exchange = {
-  tenant_id = "<CP directory>" # mdv e2995d11-9947-4e78-9de6-d44e0603518e (sbox, preview, demo); live 77f54315-6dde-4fe7-9e17-74762c3eb096 (aat, prod)
+  tenant_id = "<CP directory>" # mdv e2995d11-9947-4e78-9de6-d44e0603518e (sbox, preview); live 77f54315-6dde-4fe7-9e17-74762c3eb096 (aat, prod)
   audience  = "<spn_amp_api_<code>_publisher client id in that directory>" # mdv: from the repo's sbox.tfvars; live: ask the user
   # "<external consumer client ID>" = "<backend-access app client ID>"
   client_map = {
@@ -128,13 +128,14 @@ token_exchange = {
 ```hcl
     "e5b947ce-a761-4373-a437-2e21447d4808" = "7b4c0825-444b-42fd-a2a1-08316b566194" # amp-test-external-client (stg) => amp-cpaccess-consumer-preview
 ```
-`client_map` for **demo** and **aat**: the stg `amp-test-external-client` (`e5b947ce-…`) →
-`amp-cpaccess-consumer-demo` / `-aat` client id (from layer 2's apply; ask the user). For **prod**:
+`client_map` for **aat**: the stg `amp-test-external-client` (`e5b947ce-…`) →
+`amp-cpaccess-consumer-aat` `ef4a0734-74dc-463f-80e0-a960cac8054b`. **demo** gets no `token_exchange`
+(not supported). For **prod**:
 one line per real prod consumer → `amp-cpaccess-consumer-prod`, plus `reject_unmapped = true`.
 Ask the user for both.
 
 The publisher itself is `spn_publishers.<code>` in `hmcts/cpp-terraform-federation-credentials`,
-in `vars/mdv.tfvars` for sbox, preview and demo and `vars/mpd.tfvars` for aat and prod (pcr's:
+in `vars/mdv.tfvars` for sbox and preview and `vars/mpd.tfvars` for aat and prod (pcr's:
 `spn_amp_api_pcr_publisher`; both files have it). If the API has none yet, add it in the same PR
 as the grant below and ask the user for its client id from the apply (Azure DevOps). Never guess
 the audience, and never reuse an mdv id for live.
@@ -143,10 +144,10 @@ Then check the backend-access app has the API's roles on the publisher in that f
 `spn_external_consumers`; if not, raise that PR too (pcr on preview: #76). Without it the backend
 answers 401/403.
 
-Demo (`sitamp01-appgw.sit.nl.cjscp`) is copied from dl's #27 / pcd's #57, with no `token_exchange`
-until demo's layer 1 is applied (`token-exchange.md`). Until then SIT answers 401,
-because its pods trust CP tokens only (cp-vp-aks-deploy #181). The newest demo example is pcr's
-#134 (7 Dec 2026). Prod is copied from dl's #29, and the same rule applies.
+Demo (`sitamp01-appgw.sit.nl.cjscp`) is copied from dl's #27 / pcd's #57, and **never** has
+`token_exchange`: it isn't supported on demo (`token-exchange.md`). SIT answers 401 to demo's
+`amp/<code>` for a CP producer, because its pods trust CP tokens only (cp-vp-aks-deploy #181). The newest demo example is pcr's
+#134 (7 Dec 2026). Prod is copied from dl's #29; it gets `token_exchange` once its layers are in place.
 
 Checks on `apis.tf` (fix in the same PR if wrong):
 - The backend URL is composed as `https://${service_host}.org.uk${service_path}`, so
