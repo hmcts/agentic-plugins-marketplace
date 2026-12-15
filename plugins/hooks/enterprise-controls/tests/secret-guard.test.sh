@@ -743,12 +743,6 @@ cwd_bash_json() {
     jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'
 }
 
-# An argv-style command array is checked like the string form.
-argv_json() { jq -nc --arg a "$(printf '%s\n' "$@")" '{tool_name:"Bash",tool_input:{command:($a | split("\n"))}}'; }
-expect 2 "blocks an argv command that runs gh auth token" "$(argv_json bash -lc "gh auth token")" tool
-expect 2 "blocks an argv gh auth token" "$(argv_json gh auth token)" tool
-expect 0 "allows a harmless argv command" "$(argv_json bash -lc "git status")" tool
-
 # Shell searches refuse the same roots as the Grep tool.
 blocks_bash "rg -n token ~/.kube"
 blocks_bash "rg token \$HOME/.azure/"

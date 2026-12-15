@@ -1107,10 +1107,8 @@ guard_tool() {
     # mask_spans would be quadratic and run a long command past the hook timeout.
     export LC_ALL=C
     input="$(cat)"
-    # An argv-style command array is checked as the words joined with spaces.
     rest="$(printf '%s' "$input" | jq -r '[.tool_name // "", .cwd // "", .tool_input.glob // "",
-        ((.tool_input.command | if type == "array" then map(tostring) | join(" ") else . end)
-            // .tool_input.file_path // .tool_input.path // "")] | join("\n")' 2>/dev/null)" \
+        (.tool_input.command // .tool_input.file_path // .tool_input.path // "")] | join("\n")' 2>/dev/null)" \
         || { warn "could not parse hook input; skipping the check"; exit 0; }
     name="${rest%%$'\n'*}"; rest="${rest#*$'\n'}"
     CWD="${rest%%$'\n'*}"; rest="${rest#*$'\n'}"

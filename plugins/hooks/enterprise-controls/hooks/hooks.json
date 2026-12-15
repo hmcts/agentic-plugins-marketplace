@@ -61,7 +61,7 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/action-log.sh\" PostToolUse",
             "async": true,
-            "timeout": 5
+            "timeout": 15
           }
         ]
       }
@@ -73,7 +73,7 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/action-log.sh\" PostToolUseFailure",
             "async": true,
-            "timeout": 5
+            "timeout": 15
           }
         ]
       }

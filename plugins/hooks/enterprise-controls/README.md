@@ -11,7 +11,7 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | Containerisation | Refuses every tool call unless the session runs inside a container, and tells the person why when the session starts. | `SessionStart`, `PreToolUse` (all tools) |
 | Secret filter | Refuses a prompt that contains a secret-shaped string, and tool calls that read credential files, print credentials or search credential directories. Using a credential is allowed; printing it is not. | `UserPromptSubmit`, `PreToolUse` (`Bash\|Read\|Grep\|Monitor`) |
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
-| Action logging | Forwards each tool result to the `agent-hub` client so the agent's actions are logged. | `PostToolUse`, `PostToolUseFailure` (async, timeout 5) |
+| Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. | `PostToolUse`, `PostToolUseFailure` (async, timeout 15) |
 
 A `PreToolUse` or `UserPromptSubmit` hook blocks by exiting 2 with the reason on stderr; the plugin uses that form throughout. The PII filter replaces the tool output through `updatedToolOutput`.
 
@@ -33,12 +33,8 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 ## Prerequisites
 
 - `bash` (3.2 or later, so the macOS system bash works) and `git`
-- `jq` is required. Without it the secret filter and the PII filter let everything through, because they cannot parse the hook input. The container guard and the action log do not need it.
-- `node` and `npm` for the action log, with `@hmcts-cft/agent-hub` on `PATH`. A hook never installs it; without it there is no logging and the hook exits 0:
-
-  ```bash
-  npm install -g --@hmcts-cft:registry=https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/npm/registry/ @hmcts-cft/agent-hub
-  ```
+- `jq` is required. Without it the secret filter and the PII filter let everything through, because they cannot parse the hook input, and the action log ships nothing. The container guard does not need it.
+- `curl` for the action log, and one way to authenticate to agent-hub: the Azure CLI (`az`) signed in, or, in a virtual-agent pod, `AGENT_HUB_LAUNCH_TOKEN` with `AGENT_HUB_VIRTUAL_AGENT_ID`, or, against a development hub, `AGENT_HUB_DEV_USER`. Without them the action log does nothing and the hook exits 0.
 
 ## Installation
 
@@ -52,6 +48,8 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 | Variable | Effect |
 |----------|--------|
 | `ENTERPRISE_CONTROLS_PII_PROD_TTL` | Seconds a session stays in redact-everything mode after clear production access. Default 7200; 0 turns the sticky mode off. Flag files live in `${TMPDIR:-/tmp}/enterprise-controls-pii-<uid>/`. |
+| `AGENT_HUB_URL` | The hub to ship actions to. Default `https://agent-hub.aat.platform.hmcts.net`. |
+| `AGENT_HUB_SCOPE` | The scope of the Azure token. Default `api://dtsse-agent-hub/.default`. |
 
 ## Usage example
 
@@ -111,8 +109,8 @@ Also:
 
 - `IS_SANDBOX=1`, or any other container signal, can also be present or set on a host.
 - toolbox and distrobox create `/run/.containerenv` but share the host's home directory, so they count as containers.
-- The agent-hub action log keeps the full hook payload, tool output included, in its local spool until the shipper takes it, and ships `tool_input` scrubbed for secrets but not for PII.
-- The secret patterns and the scripts also exist in `@hmcts-cft/agent-hub`, with no automatic check that the copies stay in step.
+- The action log sends `input` scrubbed for secrets but not for PII, and never the tool output. A send the hub does not take is queued, as the scrubbed record only, in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/outbox.jsonl` (newest 500) and retried after the next successful send.
+- `repo` is the lowercased name of the git repository containing the working directory, and is empty outside one or without `git`.
 
 ## Tests
 
