@@ -30,6 +30,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 URL="${AGENT_HUB_URL:-https://agent-hub.aat.platform.hmcts.net}"
 while [ "${URL%/}" != "$URL" ]; do URL="${URL%/}"; done
 SCOPE="${AGENT_HUB_SCOPE:-api://dtsse-agent-hub/.default}"
+TOKFILE=
 OUTBOX_MAX=500
 BATCH_MAX=20
 BATCH_BYTES=250000
@@ -47,7 +48,13 @@ mkdir -p "$D" 2>/dev/null
 chmod 700 "$D" 2>/dev/null
 
 held=0
-trap 'rm -f "$D"/*."$$"; [ "$held" = 1 ] && rmdir "$D/lock" 2>/dev/null' EXIT
+# shellcheck disable=SC2329  # run by the EXIT trap
+cleanup() {
+    rm -f "$D"/*."$$"
+    if [ "$held" = 1 ]; then rmdir "$D/lock" 2>/dev/null; fi
+}
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
 
 now_s=$(date -u '+%s %Y-%m-%dT%H:%M:%SZ')
 now="${now_s%% *}"
@@ -69,13 +76,24 @@ repo_of() {
 
 leaks() { secret_scan_text "$1"; [ $? -ne 1 ]; }
 
+# The hub's Zod .max(n) counts UTF-16 code units, so a character above U+FFFF costs 2. clip16 keeps the
+# longest prefix of whole characters that fits. The 4096-byte input limit is in UTF-8 bytes, handled by fit below.
+# shellcheck disable=SC2016  # a jq program
+JQ_DEFS='
+def sendable: split("\u0000") | join("");
+def clip16($n):
+    sendable | .[0:$n] | explode
+    | reduce .[] as $c ({o: [], u: 0};
+        ($c | if . > 65535 then 2 else 1 end) as $w
+        | if .u + $w <= $n then .o += [$c] | .u += $w else .u = $n + 1 end)
+    | .o | implode;
+'
+
 # build_record: the action as one line of JSON, or nothing when the session id is unusable.
 build_record() {
     local rec summary itext sl=0 il=0
-    rec=$(printf '%s' "$payload" | jq -c --arg event "$EVENT" --arg now "$iso" --arg uniq "$now-$$-$RANDOM" '
+    rec=$(printf '%s' "$payload" | jq -c --arg event "$EVENT" --arg now "$iso" --arg uniq "$now-$$-$RANDOM" "$JQ_DEFS"'
         def s: if type == "string" then . else "" end;
-        def sendable: split("\u0000") | join("");
-        def clip($n): sendable | .[0:$n];
         def first_short: [.[] | select(type == "string" and length > 0 and length <= 200)][0] // "";
         def summarise($tool; $in):
             if $tool == "Bash" then $in.command | s
@@ -88,7 +106,7 @@ build_record() {
             else "" end;
         (.session_id | s) as $sid
         | select($sid | test("^[A-Za-z0-9_-]{1,128}$"))
-        | (.tool_name | s | clip(200) | if . == "" then "unknown" else . end) as $tool
+        | (.tool_name | s | clip16(200) | if . == "" then "unknown" else . end) as $tool
         | (.hook_event_name | s | if . == "" then $event else . end) as $ev
         | (.tool_input | if type == "object" then . else {} end) as $in
         | (.tool_use_id | s) as $tid
@@ -103,7 +121,7 @@ build_record() {
                                                elif type == "object" then with_entries(.key |= sendable)
                                                else . end)),
             is_error: ($ev == "PostToolUseFailure" or $resp.is_error == true or $resp.interrupted == true),
-            cwd: (.cwd | s | clip(1024) | if . == "" then null else . end),
+            cwd: (.cwd | s | clip16(1024) | if . == "" then null else . end),
             occurred_at: $now
         }' 2>/dev/null) || return 1
     [ -n "$rec" ] || return 1
@@ -117,23 +135,25 @@ build_record() {
     repo=$(repo_of "$cwd")
     host=$(uname -n 2>/dev/null)
 
-    printf '%s' "$rec" | jq -c --arg sl "$sl" --arg il "$il" --arg repo "$repo" --arg host "$host" '
+    printf '%s' "$rec" | jq -c --arg sl "$sl" --arg il "$il" --arg repo "$repo" --arg host "$host" "$JQ_DEFS"'
         def size($j; $n): {truncated: $j[0:$n]} | tojson | utf8bytelength;
         def fit($j): {truncated: $j[0:(4080 | until(size($j; .) <= 4096; . - ([1, ((size($j; .) - 4096) / 6 | floor)] | max)))]};
-        .summary = (if $sl == "1" then .tool_name else .summary[0:500] end)
+        .summary = (if $sl == "1" then .tool_name else .summary | clip16(500) end)
         | .input = (if $il == "1" then {redacted: "secret"}
                     else (.input | tojson) as $j | if ($j | utf8bytelength) <= 4096 then .input else fit($j) end end)
         | .repo = (if $repo == "" then null else $repo end)
-        | .host = ($host | split("\u0000") | join("") | .[0:255] | if . == "" then null else . end)'
+        | .host = ($host | clip16(255) | if . == "" then null else . end)'
 }
 
 esc() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 
-# bearer: an Azure access token for the hub, cached with its expiry until five minutes before it.
+# bearer: an Azure access token for the hub, cached with its expiry until five minutes before it. The cache
+# file is named for the hub and scope, so a changed AGENT_HUB_URL or AGENT_HUB_SCOPE never reuses a token.
 bearer() {
     local exp="" tok="" out eo
-    if [ -f "$D/token" ] && [ ! -L "$D/token" ] && [ -O "$D/token" ]; then
-        { read -r exp; read -r tok; } <"$D/token"
+    TOKFILE="$D/token-$(printf '%s %s' "$URL" "$SCOPE" | cksum | cut -d' ' -f1)"
+    if [ -f "$TOKFILE" ] && [ ! -L "$TOKFILE" ] && [ -O "$TOKFILE" ]; then
+        { read -r exp; read -r tok; } <"$TOKFILE"
         case "$exp" in '' | *[!0-9]*) tok="" ;; esac
         if [ -n "$tok" ] && [ "$exp" -gt $((now + 300)) ]; then BEARER="$tok"; return 0; fi
     fi
@@ -145,7 +165,7 @@ bearer() {
         eo=$(printf '%s' "$out" | jq -r '.expiresOn // empty')
         exp=$(date -d "$eo" +%s 2>/dev/null || date -j -f '%Y-%m-%d %H:%M:%S' "${eo%.*}" +%s 2>/dev/null) || exp=$((now + 1800))
     fi
-    printf '%s\n%s\n' "$exp" "$tok" >"$D/token.$$" && mv "$D/token.$$" "$D/token"
+    printf '%s\n%s\n' "$exp" "$tok" >"$TOKFILE.$$" && mv "$TOKFILE.$$" "$TOKFILE"
     BEARER="$tok"
 }
 
@@ -178,6 +198,7 @@ post() {
     local code markup=0
     code=$(curl -sS --max-time 10 -K "$CFG" --data-binary @- -o "$D/resp.$$" -w '%{http_code}' "$URL/api/agent/actions" <"$1" 2>/dev/null) || true
     [ "$(head -c 200 "$D/resp.$$" 2>/dev/null | tr -d ' \t\r\n' | cut -c1)" = "<" ] && markup=1
+    [ "$code" = 401 ] && [ -n "$TOKFILE" ] && rm -f "$TOKFILE"
     case "$code" in
         2??) V=ok ;;
         404) if [ "$markup" = 1 ]; then V=retry; else V=drop; fi ;;
@@ -201,11 +222,18 @@ lock() {
 }
 unlock() { rmdir "$D/lock" 2>/dev/null; held=0; }
 
+# queue <record>: append under the lock that flush and trim hold, waiting up to about 2 s for it. Without
+# the lock the record is appended anyway: a rare duplicate, which the hub dedupes, beats a lost record.
 queue() {
+    local deadline
+    deadline=$(($(date +%s) + 2))
+    until lock; do
+        [ "$(date +%s)" -lt "$deadline" ] || break
+        sleep 0.1 2>/dev/null || sleep 1
+    done
     printf '%s\n' "$1" >>"$D/outbox.jsonl"
-    [ "$(($(wc -l <"$D/outbox.jsonl")))" -gt "$OUTBOX_MAX" ] || return 0
-    lock || return 0
-    if mv "$D/outbox.jsonl" "$D/outbox.work" 2>/dev/null; then
+    [ "$held" = 1 ] || return 0
+    if [ "$(($(wc -l <"$D/outbox.jsonl")))" -gt "$OUTBOX_MAX" ] && mv "$D/outbox.jsonl" "$D/outbox.work" 2>/dev/null; then
         tail -n "$OUTBOX_MAX" "$D/outbox.work" >>"$D/outbox.jsonl"
         rm -f "$D/outbox.work"
     fi
@@ -266,9 +294,15 @@ if ! make_cfg; then
 fi
 
 printf '{"actions":[%s]}' "$rec" >"$D/body.$$"
+sent_at=$(date +%s)
 post "$D/body.$$"
+took=$(($(date +%s) - sent_at))
 case "$V" in
-    ok) rm -f "$D/retry-at"; flush ;;
+    ok)
+        rm -f "$D/retry-at"
+        # A slow hub would carry the hook past its timeout inside the flush; the queue waits for a quicker send.
+        [ "$took" -gt 5 ] || flush
+        ;;
     drop) rm -f "$D/retry-at" ;;
     *) failed; queue "$rec" ;;
 esac

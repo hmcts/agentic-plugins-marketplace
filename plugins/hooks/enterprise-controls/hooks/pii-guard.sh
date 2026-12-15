@@ -33,10 +33,9 @@
 #                an existing path named in a Bash command (quotes and escapes respected, globs
 #                expanded, and paths after a cd resolved against its target). MCP and WebFetch calls
 #                do not trigger this rule;
-#   sticky prod  any call in a session that showed clear prod access within ENTERPRISE_CONTROLS_PII_PROD_TTL
-#                seconds (default 7200; 0 turns it off), so a tunnel opened earlier, background
-#                output or a browser snapshot after navigating to prod are covered. Only these start
-#                or refresh the window: the prod table, an az prod subscription, a prod kubectl
+#   sticky prod  any call in a session that showed clear prod access within two hours, so a tunnel
+#                opened earlier, background output or a browser snapshot after navigating to prod
+#                are covered. Only these start or refresh the window: the prod table, an az prod subscription, a prod kubectl
 #                current context, a prod Azure MCP call, or any MCP call naming a prod host (a
 #                browser carries a signed-in session). A prod host in a Bash command redacts that
 #                call only. Calls that only read git-tracked files are exempt: a Read of one, a
@@ -410,14 +409,11 @@ touch_flag() {
     return 0
 }
 
-# sticky_active: this session made a prod call within the TTL.
+# sticky_active: this session made a prod call within the last two hours.
 sticky_active() {
-    local ttl="${ENTERPRISE_CONTROLS_PII_PROD_TTL:-7200}" f="$STATE_DIR/$SID"
+    local f="$STATE_DIR/$SID"
     [[ -n "$SID" && -O "$STATE_DIR" && -e "$f" ]] || return 1
-    [[ "$ttl" =~ ^[0-9]+$ ]] || ttl=7200
-    ttl=$((10#$ttl))
-    [[ "$ttl" -gt 0 ]] || return 1
-    [[ -n "$(find "$f" -mmin -"$(((ttl + 59) / 60))" 2>/dev/null)" ]]
+    [[ -n "$(find "$f" -mmin -120 2>/dev/null)" ]]
 }
 
 # not_prod_host <host>: an internal tool host, or a subdomain of one.

@@ -98,6 +98,7 @@ check_paths() {
     path_rule "$HOME_PFX/\\.claude/\\.credentials\\.json$END" "the Claude credentials file"
     path_rule "$HOME_PFX/\\.config/twg/(auth-profiles\\.json|auth\\.conf)$END" "the twg auth store"
     path_rule "${LEFT}f5-cli/bridge$END" "the f5-cli bridge token"
+    path_rule "${LEFT}enterprise-controls-([0-9]+|\\\$[^/]*)/[^[:space:]\"';&|()<>]" "the enterprise-controls token cache"
 
     # Everything under ~/.ssh is a key except public keys and the usual non-secret files.
     local rest="$TARGET" name
@@ -193,10 +194,16 @@ env_tool_check() {
 # Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
 check_search_root() {
     path_rule "$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
+    path_rule "${LEFT}enterprise-controls-([0-9]+|\\\$[^/]*)/?$" "the enterprise-controls state directory"
     # A .claude directory holding env files at any depth, apart from under worktrees/, is a credential directory.
     if [[ "$TARGET" =~ (^|/)\.claude/?$ ]]; then
         local dir="${TARGET%/}" f
-        f="$(find "$dir" -path "$dir/worktrees" -prune -o \( -name '*.env' -o -name '.env' \) -print -quit 2>/dev/null)"
+        case "$dir" in
+            \~ | \~/*) dir="${HOME:-}${dir:1}" ;;
+            '$HOME' | '$HOME/'*) dir="${HOME:-}${dir:5}" ;;
+            '${HOME}' | '${HOME}/'*) dir="${HOME:-}${dir:7}" ;;
+        esac
+        f="$(find -L "$dir" -path "$dir/worktrees" -prune -o \( -name '*.env' -o -name '.env' \) -print -quit 2>/dev/null)"
         [ -z "$f" ] || block "a .claude directory that holds .env files is a credential store and was not read. $SAFE_ELSEWHERE."
     fi
 }

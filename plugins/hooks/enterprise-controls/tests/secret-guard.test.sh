@@ -644,6 +644,38 @@ expect 0 "allows Grep over a .claude whose only env file is under worktrees" "$(
 rm "$T/cl/.claude/worktrees/wt/.env"
 allows_bash 'rg TOKEN .claude/skills'
 
+# The ~ and $HOME forms of a .claude search root are expanded against HOME, and a symlinked .claude is followed.
+mkdir -p "$T/h/proj/.claude" "$T/h/real/.claude"
+printf 'A=1\n' >"$T/h/proj/.claude/agent.env"
+printf 'A=1\n' >"$T/h/real/.claude/agent.env"
+mkdir -p "$T/h/linked"
+ln -s "$T/h/real/.claude" "$T/h/linked/.claude"
+HOME="$T/h" expect 2 "blocks rg over ~/proj/.claude holding agent.env" "$(bash_json 'rg TOKEN ~/proj/.claude')" tool
+HOME="$T/h" expect 2 "blocks rg over \$HOME/proj/.claude holding agent.env" "$(bash_json 'rg TOKEN $HOME/proj/.claude')" tool
+HOME="$T/h" expect 2 "blocks rg over \${HOME}/proj/.claude/ holding agent.env" "$(bash_json 'rg TOKEN ${HOME}/proj/.claude/')" tool
+HOME="$T/h" expect 2 "blocks Grep over ~/proj/.claude holding agent.env" "$(grep_json '~/proj/.claude')" tool
+HOME="$T/h" expect 2 "blocks rg over a .claude that is a symlink to one holding agent.env" "$(bash_json "rg TOKEN $T/h/linked/.claude")" tool
+rm "$T/h/proj/.claude/agent.env"
+HOME="$T/h" expect 0 "allows rg over ~/proj/.claude with no env files" "$(bash_json 'rg TOKEN ~/proj/.claude')" tool
+
+# The action-log token cache is a credential store; its directory may be listed but not read or searched.
+blocks_bash 'cat /tmp/enterprise-controls-1000/token'
+blocks_bash 'cat /tmp/enterprise-controls-1000/token-2891726345'
+blocks_bash 'cat "${TMPDIR:-/tmp}/enterprise-controls-$(id -u)/token"'
+blocks_bash 'cat $TMPDIR/enterprise-controls-$UID/token'
+blocks_bash 'cat /var/folders/ab/cd/T/enterprise-controls-501/cfg.123'
+blocks_bash 'cat /tmp/enterprise-controls-1000/*'
+blocks_bash 'rg Bearer /tmp/enterprise-controls-1000'
+blocks_bash 'grep -r Bearer /tmp/enterprise-controls-1000/'
+blocks_read '/tmp/enterprise-controls-1000/token'
+blocks_read '/var/folders/ab/cd/T/enterprise-controls-501/token-1'
+expect 2 "blocks Grep over the enterprise-controls state directory" "$(grep_json '/tmp/enterprise-controls-1000')" tool
+expect 2 "blocks Grep on the token file" "$(grep_json '/tmp/enterprise-controls-1000/token')" tool
+allows_bash 'ls /tmp/enterprise-controls-1000/'
+allows_bash 'ls -la /tmp/enterprise-controls-1000'
+allows_bash 'cat /tmp/enterprise-controls-pii-1000'
+allows_bash 'cat /tmp/enterprise-controls.txt'
+
 # A worktree's own env file is judged by git, not treated as a .claude env file.
 W="$T/wt"
 mkdir -p "$W/.claude/worktrees/wt"

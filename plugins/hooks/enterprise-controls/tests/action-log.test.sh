@@ -26,6 +26,7 @@ for v in $(env | sed -n 's/^\(AGENT_HUB_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 LOG="$T/log"
 FAKE="$T/fake"
 STATE="$TMPDIR/enterprise-controls-$(id -u)"
+tokfile() { ls "$STATE"/token-* 2>/dev/null | head -n 1; }
 OUTBOX="$STATE/outbox.jsonl"
 mkdir -p "$LOG" "$FAKE"
 
@@ -47,8 +48,13 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-cat >"$LOG/curl.$n.stdin"
-[ -n "$cfg" ] && cat "$cfg" >"$LOG/curl.$n.cfg"
+cat >"$LOG/pid.$$.stdin"
+cat "$LOG/pid.$$.stdin" >"$LOG/curl.$n.stdin"
+if [ -n "$cfg" ]; then
+    cat "$cfg" >"$LOG/curl.$n.cfg"
+    ls -l "$cfg" 2>/dev/null | cut -c1-10 >"$LOG/curl.$n.cfgmode"
+fi
+[ -n "${FAKE_SLEEP:-}" ] && sleep "$FAKE_SLEEP"
 code="${FAKE_CODE:-200}"
 if [ -s "$LOG/codes" ]; then
     code=$(head -n 1 "$LOG/codes")
@@ -152,6 +158,24 @@ reset
 send "$(pl Bash "$(jq -nc --arg c "$(rep a 10000)" '{command: $c}')")"
 is "an oversize input is cut to a truncated string within 4096 bytes" '.actions[0].input | (has("truncated")) and (tojson | utf8bytelength <= 4096) and (tojson | utf8bytelength > 4000)'
 is "the summary is cut to 500" '.actions[0].summary | length == 500'
+U16='.actions[0] | def u16: explode | map(if . > 65535 then 2 else 1 end) | add // 0; '
+robot="$(printf '\360\237\244\226')"
+reset
+send "$(pl Bash "$(jq -nc --arg c "$(rep a 495)$robot$(rep b 20)" '{command: $c}')")"
+is "a summary with an emoji near the end is at most 500 UTF-16 units and keeps the emoji" "$U16"'(.summary | u16 <= 500 and u16 >= 499 and (explode | any(. > 65535)))'
+reset
+send "$(pl Bash "$(jq -nc --arg c "$(rep a 499)$robot" '{command: $c}')")"
+is "an emoji that would straddle the limit is dropped whole" "$U16"'(.summary | u16 == 499 and (explode | all(. < 65536)))'
+reset
+emojis="$(jq -nr --arg r "$robot" '[range(400) | $r] | join("")')"
+send "$(pl Bash "$(jq -nc --arg c "$emojis" '{command: $c}')")"
+is "an all-emoji summary is 250 emoji, 500 UTF-16 units" "$U16"'(.summary | u16 == 500 and length == 250)'
+reset
+send "$(pl Bash '{"command":"a"}' | jq -c --arg c "/$(rep d 1015)$robot$robot$robot$robot$robot" '.cwd = $c')"
+is "a cwd with emoji is at most 1024 UTF-16 units" "$U16"'(.cwd | u16 <= 1024 and u16 >= 1023)'
+reset
+send "$(pl Bash '{"command":"a"}' | jq -c --arg n "$(rep n 199)$robot" '.tool_name = $n | .tool_input = {}')"
+is "a tool name with an emoji at the limit is at most 200 UTF-16 units" "$U16"'(.tool_name | u16 == 199)'
 reset
 send "$(pl Bash "$(jq -nc --arg c "$(rep a 4082)" '{command: $c}')")"
 is "an input of exactly 4096 bytes is sent whole" '.actions[0].input | has("command") and (tojson | utf8bytelength == 4096)'
@@ -302,8 +326,9 @@ grep -q 'az-token' "$LOG"/curl.*.argv && no "the az token is on a curl command l
 grep -q 'sess-1' "$LOG/curl.1.argv" && no "the body is on a curl command line" || ok "the body is not in curl's argv"
 eq "the request body arrives on stdin" "sess-1" "$(jq -r '.actions[0].session_id' "$LOG/curl.1.stdin")"
 eq "the state dir is mode 700" "drwx------" "$(ls -ld "$STATE" | cut -c1-10)"
-eq "the token cache is mode 600" "-rw-------" "$(ls -l "$STATE/token" | cut -c1-10)"
-eq "the cache holds the expiry then the token" "az-token-1" "$(sed -n 2p "$STATE/token")"
+eq "the token cache is mode 600" "-rw-------" "$(ls -l "$(tokfile)" | cut -c1-10)"
+eq "the curl config file is mode 600 while curl reads it" "-rw-------" "$(cat "$LOG/curl.1.cfgmode")"
+eq "the cache holds the expiry then the token" "az-token-1" "$(sed -n 2p "$(tokfile)")"
 reset
 AGENT_HUB_SCOPE=api://other/.default send "$BASH_PL"
 eq "AGENT_HUB_SCOPE overrides the scope" "account get-access-token --scope api://other/.default -o json" "$(cat "$LOG/az.1.argv")"
@@ -314,11 +339,11 @@ send "$BASH_PL"
 send "$BASH_PL"
 eq "a cached token is reused: one az call for two sends" 1 "$(azcalls)"
 grep -q 'az-token-1' "$LOG/curl.2.cfg" && ok "the second send used the cached token" || no "second cfg: $(cat "$LOG/curl.2.cfg")"
-printf '%s\n%s\n' "$(($(date +%s) - 10))" az-token-1 >"$STATE/token"
+printf '%s\n%s\n' "$(($(date +%s) - 10))" az-token-1 >"$(tokfile)"
 send "$BASH_PL"
 eq "an expired token is refreshed" 2 "$(azcalls)"
 grep -q 'az-token-2' "$LOG/curl.3.cfg" && ok "the refreshed token is sent" || no "third cfg: $(cat "$LOG/curl.3.cfg")"
-printf '%s\n%s\n' "$(($(date +%s) + 200))" az-token-2 >"$STATE/token"
+printf '%s\n%s\n' "$(($(date +%s) + 200))" az-token-2 >"$(tokfile)"
 send "$BASH_PL"
 eq "a token within five minutes of expiry is refreshed" 3 "$(azcalls)"
 reset
@@ -520,6 +545,89 @@ st=("${PIPESTATUS[@]}")
 reset
 rep a 2000000 | jq -Rsc '{hook_event_name: "PostToolUse", session_id: "s", tool_use_id: "t", tool_name: "Bash", tool_input: {command: .}}' | PATH="$FAKE:$PATH" bash "$HOOK" PostToolUse
 eq "a 2 MB command is sent, cut" "1|true" "$(calls)|$(jq -r ".actions[0].input | has(\"truncated\")" "$(body)")"
+
+# A first post that took over 5 s skips the flush
+mkdir -p "$T/clock"
+REAL_DATE="$(command -v date)"
+export REAL_DATE
+cat >"$T/clock/date" <<'FAKE'
+#!/bin/sh
+# Every `date +%s` after the first one in a run reads ten seconds later.
+if [ "$*" = "+%s" ]; then
+    n=$(cat "$LOG/daten" 2>/dev/null || echo 0)
+    n=$((n + 1))
+    echo "$n" >"$LOG/daten"
+    [ "$n" -ge 2 ] && echo $(($("$REAL_DATE" +%s) + 10)) && exit 0
+fi
+exec "$REAL_DATE" "$@"
+FAKE
+chmod +x "$T/clock/date"
+reset
+mkdir -p "$STATE"
+printf '{"session_id":"q","tool_use_id":"old"}\n' >"$OUTBOX"
+printf '%s' "$BASH_PL" | PATH="$T/clock:$FAKE:$PATH" bash "$HOOK" PostToolUse >/dev/null 2>&1
+eq "a first post that took over 5 s skips the flush: one request, queue kept" "1|1" "$(calls)|$(lines "$OUTBOX")"
+reset
+mkdir -p "$STATE"
+printf '{"session_id":"q","tool_use_id":"old"}\n' >"$OUTBOX"
+send "$BASH_PL"
+eq "a quick first post flushes the queue" "2|0" "$(calls)|$(lines "$OUTBOX")"
+
+# Cleanup on a signal
+reset
+printf '%s' "$BASH_PL" | FAKE_SLEEP=1 PATH="$FAKE:$PATH" bash "$HOOK" PostToolUse >/dev/null 2>&1 &
+pid=$!
+i=0
+while [ ! -e "$LOG/curl.1.argv" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+ls "$STATE"/cfg.* >/dev/null 2>&1 && ok "the curl config exists while curl runs" || no "no cfg during the request"
+kill -TERM "$pid"
+wait "$pid"
+eq "a SIGTERM leaves no per-process file behind" "" "$(ls "$STATE" | grep -E '\.[0-9]+$')"
+
+# Queue-only runs beside repeated flushes
+reset
+mkdir -p "$STATE"
+(
+    i=0
+    while [ $i -lt 15 ]; do
+        rm -f "$STATE/retry-at"
+        printf '%s' "$(pl Bash '{"command":"a"}' | jq -c --arg t "flusher_$i" '.tool_use_id = $t')" | FAKE_CODE=200 PATH="$FAKE:$PATH" bash "$HOOK" PostToolUse >/dev/null 2>&1
+        i=$((i + 1))
+    done
+) &
+i=0
+while [ $i -lt 20 ]; do
+    (printf '%s' "$(pl Bash '{"command":"a"}' | jq -c --arg t "queued_$i" '.tool_use_id = $t')" | env -u AGENT_HUB_DEV_USER FAKE_AZ_FAIL=1 PATH="$FAKE:$PATH" bash "$HOOK" PostToolUse >/dev/null 2>&1) &
+    i=$((i + 1))
+done
+wait
+seen="$( { cat "$OUTBOX"; cat "$LOG"/pid.*.stdin; } 2>/dev/null | jq -r '.tool_use_id // (.actions[]?.tool_use_id)' 2>/dev/null)"
+missing=0
+i=0
+while [ $i -lt 20 ]; do
+    printf '%s\n' "$seen" | grep -qx "queued_$i" || missing=$((missing + 1))
+    i=$((i + 1))
+done
+eq "20 parallel queue-only runs beside repeated flushes lose no record" 0 "$missing"
+
+# Token cache key and 401
+unset AGENT_HUB_DEV_USER
+reset
+send "$BASH_PL"
+AGENT_HUB_SCOPE=api://other/.default send "$BASH_PL"
+eq "changing AGENT_HUB_SCOPE fetches a new token" 2 "$(azcalls)"
+AGENT_HUB_URL=http://localhost:3000 send "$BASH_PL"
+eq "changing AGENT_HUB_URL fetches a new token" 3 "$(azcalls)"
+send "$BASH_PL"
+eq "the original hub and scope still use their cached token" 3 "$(azcalls)"
+reset
+send "$BASH_PL"
+FAKE_CODE=401 FAKE_BODY='{"error":"unauthorised"}' send "$BASH_PL"
+eq "a 401 removes the cached token" "" "$(tokfile)"
+rm -f "$STATE/retry-at"
+send "$BASH_PL"
+eq "and the next run fetches a new one" 2 "$(azcalls)"
+export AGENT_HUB_DEV_USER=dev@example.com
 
 # Usage
 reset

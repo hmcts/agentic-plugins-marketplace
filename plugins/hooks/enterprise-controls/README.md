@@ -11,7 +11,7 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | Containerisation | Refuses every tool call unless the session runs inside a container, and tells the person why when the session starts. | `SessionStart`, `PreToolUse` (all tools) |
 | Secret filter | Refuses a prompt that contains a secret-shaped string, and tool calls that read credential files, print credentials or search credential directories. Using a credential is allowed; printing it is not. | `UserPromptSubmit`, `PreToolUse` (`Bash\|Read\|Grep\|Monitor`) |
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
-| Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. | `PostToolUse`, `PostToolUseFailure` (async, timeout 15) |
+| Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. | `PostToolUse`, `PostToolUseFailure` (async, timeout 30) |
 
 A `PreToolUse` or `UserPromptSubmit` hook blocks by exiting 2 with the reason on stderr; the plugin uses that form throughout. The PII filter replaces the tool output through `updatedToolOutput`.
 
@@ -47,7 +47,6 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 
 | Variable | Effect |
 |----------|--------|
-| `ENTERPRISE_CONTROLS_PII_PROD_TTL` | Seconds a session stays in redact-everything mode after clear production access. Default 7200; 0 turns the sticky mode off. Flag files live in `${TMPDIR:-/tmp}/enterprise-controls-pii-<uid>/`. |
 | `AGENT_HUB_URL` | The hub to ship actions to. Default `https://agent-hub.aat.platform.hmcts.net`. |
 | `AGENT_HUB_SCOPE` | The scope of the Azure token. Default `api://dtsse-agent-hub/.default`. |
 
@@ -100,7 +99,7 @@ PII filter:
 - Output large enough to exceed the hook timeout passes through unredacted.
 - Chained `cd` and `pushd` are not followed.
 - Lines over 2000 characters are cut into chunks, so a value split at a chunk edge, or a partial value on a very long line with no spaces or punctuation, can be missed.
-- In sticky mode new untracked files are redacted too, deliberately, so output written to a file and read back is covered.
+- A session stays in redact-everything mode for two hours after clear production access (flag files in `${TMPDIR:-/tmp}/enterprise-controls-pii-<uid>/`). In sticky mode new untracked files are redacted too, deliberately, so output written to a file and read back is covered.
 - Its parsing is separate from the secret filter's.
 
 Containerisation: the signals are heuristics. A host with a container-like `/proc/1/cgroup` passes.

@@ -581,12 +581,6 @@ touch -t 202001010000 "$STATE/s1"
 sticky_is none "a call after the TTL has passed is none" Bash s1 "$LOCAL_PSQL"
 sticky_is full "a prod call after the TTL is full again" Bash s1 "$PROD_CMD"
 sticky_is full "...and refreshes the flag" Bash s1 "$LOCAL_PSQL"
-touch -t 202001010000 "$STATE/s1"
-sticky_json Bash s1 "$LOCAL_PSQL" | ENTERPRISE_CONTROLS_PII_PROD_TTL=999999999 bash "$GUARD" tool >"$T/out" 2>/dev/null
-grep -q '\[PHONE\]' "$T/out" && ok "a longer ENTERPRISE_CONTROLS_PII_PROD_TTL keeps an old flag live" || no "TTL override"
-sticky_json Bash s1 "$PROD_CMD" | bash "$GUARD" tool >/dev/null 2>&1
-sticky_json Bash s1 "$LOCAL_PSQL" | ENTERPRISE_CONTROLS_PII_PROD_TTL=0 bash "$GUARD" tool >"$T/out" 2>/dev/null
-grep -q '\[PHONE\]' "$T/out" && no "a zero TTL still redacted" || ok "a zero TTL turns sticky mode off"
 sticky_is full "a prod call with an odd session id is full" Bash "../x/y z" "$PROD_CMD"
 [ -e "$STATE/xyz" ] && [ ! -e "$TMPDIR/xyz" ] && ok "the session id is sanitised into the state directory" || no "session id sanitising"
 
