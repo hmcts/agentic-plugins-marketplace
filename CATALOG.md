@@ -45,6 +45,7 @@ Install any plugin with:
 |--------|-------|-------------|
 | [notify-on-stop](plugins/hooks/notify-on-stop/) | `Stop` | Desktop notification when Claude finishes |
 | [audit-log](plugins/hooks/audit-log/) | `PostToolUse` | JSON audit trail of every tool call |
+| [enterprise-controls](plugins/hooks/enterprise-controls/) | `SessionStart`, `PreToolUse`, `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure` | HMCTS policy controls: container-only sessions, secret and PII filters, agent-hub action logging |
 
 ### Templates
 

@@ -126,6 +126,14 @@
       "tags": ["audit", "logging", "security", "compliance", "observability"]
     },
     {
+      "name": "enterprise-controls",
+      "source": "./plugins/hooks/enterprise-controls",
+      "description": "HMCTS policy controls for AI coding agents: container-only sessions, secret and PII filters, and agent-hub action logging",
+      "version": "1.0.0",
+      "category": "hook",
+      "tags": ["security", "compliance", "container", "secrets", "pii", "agent-hub"]
+    },
+    {
       "name": "python-project",
       "source": "./plugins/templates/python-project",
       "description": "CLAUDE.md template for Python projects using uv, pytest, ruff, and mypy",

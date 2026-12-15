@@ -1,0 +1,11 @@
+{
+  "name": "enterprise-controls",
+  "version": "1.0.0",
+  "description": "HMCTS policy controls for AI coding agents: container-only sessions, secret and PII filters, and agent-hub action logging",
+  "author": {
+    "name": "Agentic Plugins Marketplace",
+    "email": "oleg.efrem@scrumconnect.com"
+  },
+  "license": "MIT",
+  "keywords": ["enterprise", "security", "compliance", "container", "secrets", "pii", "audit", "agent-hub"]
+}

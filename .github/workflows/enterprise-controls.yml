@@ -1,0 +1,33 @@
+name: Enterprise controls
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "plugins/hooks/enterprise-controls/**"
+      - ".github/workflows/enterprise-controls.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install jq and git
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y jq git
+
+      - name: Run tests
+        shell: bash
+        run: |
+          status=0
+          for t in plugins/hooks/enterprise-controls/tests/*.test.sh; do
+            echo "::group::$t"
+            bash "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"

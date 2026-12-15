@@ -8,6 +8,7 @@ Hooks are shell scripts that Claude Code executes automatically in response to l
 |--------|-------|-------------|
 | [notify-on-stop](./notify-on-stop/) | `Stop` | Desktop notification when Claude finishes |
 | [audit-log](./audit-log/) | `PostToolUse` | JSON audit trail of every tool call |
+| [enterprise-controls](./enterprise-controls/) | `SessionStart`, `PreToolUse`, `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure` | HMCTS policy controls: container-only sessions, secret and PII filters, agent-hub action logging |
 
 ## Installation
 
