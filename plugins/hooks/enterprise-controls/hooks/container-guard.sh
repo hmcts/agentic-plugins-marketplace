@@ -8,7 +8,8 @@
 #                               so the person knows why tools will be refused.
 #
 # A container is any of: /.dockerenv, /run/.containerenv, KUBERNETES_SERVICE_HOST, a container name in
-# /proc/1/cgroup, CODESPACES=true, REMOTE_CONTAINERS=true or IS_SANDBOX=1 (set by the Docker sandbox
+# /proc/1/cgroup, a non-empty container variable (set by systemd-nspawn, podman and LXC),
+# CODESPACES=true, REMOTE_CONTAINERS=true or IS_SANDBOX=1 (set by the Docker sandbox
 # image, which runs in a microVM). macOS has no /proc, so only the file and environment signals apply
 # there.
 #
@@ -31,6 +32,7 @@ in_container() {
     [[ "${CODESPACES:-}" == true || "${REMOTE_CONTAINERS:-}" == true ]] && return 0
     [[ -n "${KUBERNETES_SERVICE_HOST:-}" ]] && return 0
     [[ "${IS_SANDBOX:-}" == 1 ]] && return 0
+    [[ -n "${container:-}" ]] && return 0
     [[ -e "$PFX/.dockerenv" || -e "$PFX/run/.containerenv" ]] && return 0
     grep -Eq 'docker|containerd|kubepods|lxc|podman' "$PFX/proc/1/cgroup" 2>/dev/null
 }

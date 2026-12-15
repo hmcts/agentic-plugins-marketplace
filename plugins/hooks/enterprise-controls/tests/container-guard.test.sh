@@ -39,7 +39,7 @@ guard_copy() {
 run() {
     local mode="$1" root="$2" json="$3"
     shift 3
-    printf '%s' "$json" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX \
+    printf '%s' "$json" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u container \
         ${1+"$@"} bash "$(guard_copy "$root")" "$mode" >"$T/out" 2>"$T/err"
 }
 
@@ -74,6 +74,7 @@ denied "REMOTE_CONTAINERS=1" "$R" REMOTE_CONTAINERS=1
 denied "IS_SANDBOX=true" "$R" IS_SANDBOX=true
 denied "IS_SANDBOX=0" "$R" IS_SANDBOX=0
 denied "an empty KUBERNETES_SERVICE_HOST" "$R" KUBERNETES_SERVICE_HOST=
+denied "an empty container variable" "$R" container=
 
 # Each detection signal.
 new_root R; : >"$R/.dockerenv"
@@ -85,6 +86,9 @@ allowed "KUBERNETES_SERVICE_HOST" "$R" KUBERNETES_SERVICE_HOST=10.0.0.1
 allowed "CODESPACES=true" "$R" CODESPACES=true
 allowed "REMOTE_CONTAINERS=true" "$R" REMOTE_CONTAINERS=true
 allowed "IS_SANDBOX=1" "$R" IS_SANDBOX=1
+allowed "container=lxc" "$R" container=lxc
+allowed "container=systemd-nspawn" "$R" container=systemd-nspawn
+allowed "container=podman" "$R" container=podman
 for word in docker containerd kubepods lxc podman; do
     new_root R
     printf '12:cpu:/%s/abc123\n0::/%s/abc123\n' "$word" "$word" >"$R/proc/1/cgroup"
@@ -121,12 +125,12 @@ run notice "$IN" '{"hook_event_name":"SessionStart","session_id":"n1"}'
 # The guard needs no jq.
 mkdir "$T/bin"
 for tool in bash awk cat grep id; do ln -s "$(command -v $tool)" "$T/bin/$tool"; done
-printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX PATH="$T/bin" bash "$(guard_copy "$HOST")" check >"$T/out" 2>"$T/err"
+printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u container PATH="$T/bin" bash "$(guard_copy "$HOST")" check >"$T/out" 2>"$T/err"
 s=$?
 [ "$s" = 2 ] && ok "check denies on a host when jq is missing" || no "jq missing on a host: exit $s"
-printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX PATH="$T/bin" bash "$(guard_copy "$IN")" check >"$T/out" 2>"$T/err"
+printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u container PATH="$T/bin" bash "$(guard_copy "$IN")" check >"$T/out" 2>"$T/err"
 [ "$?" = 0 ] && [ ! -s "$T/err" ] && ok "check allows in a container when jq is missing" || no "jq missing in a container"
-printf '%s' '{}' | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX PATH="$T/bin" bash "$(guard_copy "$HOST")" notice >"$T/out" 2>"$T/err"
+printf '%s' '{}' | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u container PATH="$T/bin" bash "$(guard_copy "$HOST")" notice >"$T/out" 2>"$T/err"
 [ "$?" = 0 ] && grep -q systemMessage "$T/out" && ok "notice still prints when jq is missing" || no "notice with jq missing printed nothing"
 
 # Usage.

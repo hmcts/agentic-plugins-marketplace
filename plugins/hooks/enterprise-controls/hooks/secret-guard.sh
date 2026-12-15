@@ -25,7 +25,7 @@
 # Listing names is allowed: env and printenv piped straight into grep -oE '^[A-Za-z_][A-Za-z0-9_]*=',
 # and compgen -e. A bare env, printenv, set, export -p or declare -p is refused.
 #
-# An untracked .env file (not an example) and a .claude/*.env file may be named but not read: ls, stat, test, touch, rm, chmod, mkdir, echo, printf, find without -exec, git status,
+# An untracked .env file (not an example) and a .env file under .claude/ may be named but not read: ls, stat, test, touch, rm, chmod, mkdir, echo, printf, find without -exec, git status,
 # ls-files, check-ignore and rm, writes with cp, mv, > or tee ... >/dev/null, source (after which the
 # command may not print variables), --env-file for docker commands that do not print the environment,
 # and the names-only grep over the file (plus grep -c/-q/-l) pass. cat, head, grep, sed, rg, a name
@@ -134,11 +134,12 @@ env_tracked() {
 
 # env_scan <text>: count the protected env files the text names. Sets ENV_N and, for each mention,
 # ENV_LEADS[i]: the text before it, which shows whether a redirect or --env-file introduces it.
-# Protected: any .claude/*.env file, and a .env file that is not an example and that git does not
-# track.
+# Protected: any .env file at any depth under a .claude directory except through .claude/worktrees/
+# (a worktree's own env files are judged by git), and a .env file that is not an example and that git
+# does not track.
 env_scan() {
     local rest="$1" consumed="" before m0 m1 suffix file dir
-    local claude_re="${LEFT_ENV}\\.claude/[^[:space:]\"'<>/]*\\.env$END"
+    local claude_re="${LEFT_ENV}\\.claude/([^[:space:]\"'<>]*/)?[^[:space:]\"'<>/]*\\.env$END"
     local env_re="${LEFT_ENV}\\.env((\\.[A-Za-z0-9_-]+)*)$END"
     ENV_N=0
     ENV_LEADS=()
@@ -146,8 +147,10 @@ env_scan() {
         m0="${BASH_REMATCH[0]}"
         m1="${BASH_REMATCH[1]}"
         before="${rest%%"$m0"*}"
-        ENV_LEADS[ENV_N]="$consumed$before$m1"
-        ENV_N=$((ENV_N + 1))
+        if [[ "${m0##*.claude/}" != worktrees/* ]]; then
+            ENV_LEADS[ENV_N]="$consumed$before$m1"
+            ENV_N=$((ENV_N + 1))
+        fi
         consumed="$consumed$before$m0"
         rest="${rest#*"$m0"}"
     done
@@ -190,14 +193,11 @@ env_tool_check() {
 # Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
 check_search_root() {
     path_rule "$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
-    # A .claude directory that directly holds env files is a credential directory.
+    # A .claude directory holding env files at any depth, apart from under worktrees/, is a credential directory.
     if [[ "$TARGET" =~ (^|/)\.claude/?$ ]]; then
         local dir="${TARGET%/}" f
-        set +f
-        for f in "$dir"/*.env "$dir"/.*.env "$dir"/.env; do
-            [ -e "$f" ] && block "a .claude directory that holds .env files is a credential store and was not read. $SAFE_ELSEWHERE."
-        done
-        set -f
+        f="$(find "$dir" -path "$dir/worktrees" -prune -o \( -name '*.env' -o -name '.env' \) -print -quit 2>/dev/null)"
+        [ -z "$f" ] || block "a .claude directory that holds .env files is a credential store and was not read. $SAFE_ELSEWHERE."
     fi
 }
 
@@ -1157,5 +1157,5 @@ guard_tool() {
 case "${1:-}" in
     prompt) guard_prompt ;;
     tool) guard_tool ;;
-    *) printf 'usage: secret-guard prompt|tool  (hook JSON on stdin)\n' >&2; exit 64 ;;
+    *) printf 'usage: secret-guard.sh prompt|tool  (hook JSON on stdin)\n' >&2; exit 64 ;;
 esac

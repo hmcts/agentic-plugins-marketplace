@@ -99,7 +99,7 @@ local_src() {
         bash) echo 'curl -s http://localhost:4000/cases' ;;
         read) echo "$ROOT/apps/pcs/pcs-api/src/test/fixture.json" ;;
         grep) echo "$ROOT/apps/pcs/pcs-api" ;;
-        mcp) echo 'dcd-cftapps-stg' ;;
+        mcp) echo 'dcd-example-stg' ;;
     esac
 }
 
@@ -108,7 +108,7 @@ unplaced_src() {
         bash) echo 'curl -s https://example.org/cases' ;;
         read) echo '/elsewhere/apps/pcs/fixture.json' ;;
         grep) echo '/elsewhere/apps/pcs' ;;
-        mcp) echo 'dcd-cftapps-unknown' ;;
+        mcp) echo 'dcd-example-unknown' ;;
     esac
 }
 
@@ -117,7 +117,7 @@ prod_src() {
         bash) echo 'curl -s https://manage-case.platform.hmcts.net/cases' ;;
         read) echo '/tmp/meeting.vtt' ;;
         grep) echo '/tmp/meeting.vtt' ;;
-        mcp) echo 'DCD-CFTAPPS-PROD' ;;
+        mcp) echo 'DCD-EXAMPLE-PROD' ;;
     esac
 }
 
@@ -257,9 +257,9 @@ for src in \
     'az network bastion ssh --name x-prod --resource-group rg' \
     'psql -h pcs-api-postgres-db-v15-prod.postgres.database.azure.com -U u' \
     'psql "host=db.example dbname=pcs_prod"' \
-    'kubectl --context cft-prod-00-aks get pods' \
-    'kubectl get pods --context=cft-prod-00-aks' \
-    'az account set --subscription DCD-CFTAPPS-PROD' \
+    'kubectl --context example-prod-00-aks get pods' \
+    'kubectl get pods --context=example-prod-00-aks' \
+    'az account set --subscription DCD-EXAMPLE-PROD' \
     'az monitor log-analytics query --subscription "dts-sharedservices-prod"' \
     'curl -s https://manage-case.platform.hmcts.net/api/user' \
     'curl -s https://idam-api.platform.hmcts.net/details' \
@@ -287,9 +287,9 @@ for src in \
     'curl -s https://x.perftest.platform.hmcts.net/x' \
     'curl -s https://x.ithc.platform.hmcts.net/x' \
     'curl -s https://x.dev.platform.hmcts.net/x' \
-    'kubectl --context cft-preview-00-aks get pods' \
-    'kubectl --context cft-nonprod get pods' \
-    'az account set --subscription DCD-CFTAPPS-STG' \
+    'kubectl --context example-preview-00-aks get pods' \
+    'kubectl --context example-nonprod get pods' \
+    'az account set --subscription DCD-EXAMPLE-STG' \
     'psql -h localhost -U postgres -d pcs' \
     'git log --author=someone@hmcts.net' \
     'cat apps/pcs/pcs-api/build.gradle' \
@@ -339,11 +339,11 @@ source_is none WebFetch "https://manage-case.platform.hmcts.net/x"
 source_is none WebFetch "https://manage-case.aat.platform.hmcts.net/x"
 source_is none WebFetch "https://github.com/hmcts/agentic-plugins-marketplace"
 source_is none WebFetch "$DATA/report.csv"
-source_is full mcp__Azure_MCP_Server__kusto "DCD-CFTAPPS-PROD"
+source_is full mcp__Azure_MCP_Server__kusto "DCD-EXAMPLE-PROD"
 source_is full mcp__Azure_MCP_Server__applicationinsights "app-insights-pcs-prod"
-source_is none mcp__Azure_MCP_Server__kusto "dcd-cftapps-stg"
-source_is none mcp__Azure_MCP_Server__monitor "dcd-cftapps-nonprod"
-source_is none mcp__Azure_MCP_Server__kusto "dcd-cftapps-unknown"
+source_is none mcp__Azure_MCP_Server__kusto "dcd-example-stg"
+source_is none mcp__Azure_MCP_Server__monitor "dcd-example-nonprod"
+source_is none mcp__Azure_MCP_Server__kusto "dcd-example-unknown"
 source_is none mcp__jenkins__get_build "prod"
 source_is none mcp__jenkins__get_build "$DATA/report.csv"
 
@@ -418,27 +418,6 @@ case "$REDACTED" in
     *"[EMAIL] tail") ok "a long single line is redacted" ;;
     *) no "long line was not redacted" ;;
 esac
-
-# Codex: a string tool_response, and a block carrying the redacted text.
-codex_json() {
-    jq -nc --arg c "$1" --arg t "$2" '{hook_event_name:"PostToolUse",tool_name:"Bash",cwd:"/work",tool_input:{command:$c},tool_response:$t}'
-}
-printf '%s' "$(codex_json "$(prod_src bash)" "call $PHONE_MOBILE now")" | bash "$GUARD" tool --codex >"$T/out" 2>"$T/err"
-RC=$?
-[ "$RC" = 0 ] && [ "$(jq -r '.decision' <"$T/out")" = block ] \
-    && [ "$(jq -r '.reason' <"$T/out")" = "PII was redacted from this tool output by the enterprise-controls pii-guard hook.
-call [PHONE] now" ] \
-    && ok "codex mode blocks with the redacted string as the reason" || no "codex block output: $(cat "$T/out")"
-printf '%s' "$(codex_json "echo hi" "call $PHONE_MOBILE now")" | bash "$GUARD" tool --codex >"$T/out" 2>"$T/err"
-[ ! -s "$T/out" ] && ok "codex mode is silent for a source left alone" || no "codex mode printed for a source left alone"
-printf '%s' "$(codex_json "echo hi" "id $NINO")" | bash "$GUARD" tool --codex >"$T/out" 2>"$T/err"
-[ ! -s "$T/out" ] && ok "codex mode leaves a checksummed identifier alone for an unplaced source" || no "codex unplaced source: $(cat "$T/out")"
-printf '%s' "$(codex_json "echo hi" "all clear")" | bash "$GUARD" tool --codex >"$T/out" 2>"$T/err"
-s=$?
-[ "$s" = 0 ] && [ ! -s "$T/out" ] && ok "codex mode is silent when nothing matched" || no "codex mode printed for clean output"
-printf '%s' "$(call_json mcp "$(prod_src mcp)" "mail $EMAIL")" | bash "$GUARD" tool --codex >"$T/out" 2>/dev/null
-jq -e '.decision == "block" and (.reason | contains("[EMAIL]") and (contains("jane") | not))' <"$T/out" >/dev/null \
-    && ok "codex mode reports an object response as compact JSON" || no "codex object response: $(cat "$T/out")"
 
 # Bad input and usage.
 printf 'not json' | bash "$GUARD" tool >"$T/out" 2>"$T/err"
@@ -620,7 +599,7 @@ STG_ID="22222222-2222-2222-2222-222222222222"
 write_profile() {
     printf '\357\273\277' >"$AZURE_CONFIG_DIR/azureProfile.json"
     jq -nc --arg d "$1" --arg p "$PROD_ID" --arg s "$STG_ID" \
-        '{subscriptions:[{id:$p,name:"DCD-CFTAPPS-PROD",isDefault:($d == "prod")},{id:$s,name:"DCD-CFTAPPS-STG",isDefault:($d == "stg")}]}' >>"$AZURE_CONFIG_DIR/azureProfile.json"
+        '{subscriptions:[{id:$p,name:"DCD-EXAMPLE-PROD",isDefault:($d == "prod")},{id:$s,name:"DCD-EXAMPLE-STG",isDefault:($d == "stg")}]}' >>"$AZURE_CONFIG_DIR/azureProfile.json"
 }
 write_profile stg
 source_is full Bash "az group list --subscription $PROD_ID"
@@ -643,7 +622,7 @@ write_profile stg
 sticky_is none "a plain az command with a non-prod default is none" Bash az1 "az group list"
 sticky_is full "az account set to a prod id is full" Bash az1 "az account set --subscription $PROD_ID"
 sticky_is full "a plain az command after it is full" Bash az1 "az group list"
-sticky_is full "az -s with a prod name is full" Bash az2 'az monitor app-insights query -s DCD-CFTAPPS-PROD --app x'
+sticky_is full "az -s with a prod name is full" Bash az2 'az monitor app-insights query -s DCD-EXAMPLE-PROD --app x'
 sticky_is full "az -s with a prod id is full" Bash az3 "az group list -s $PROD_ID"
 sticky_is none "curl -s to a prod-looking host is none" Bash cs1 'curl -s https://x-prod.example.com'
 [ ! -e "$STATE/cs1" ] && ok "...and starts no sticky window" || no "curl -s created a flag"
@@ -663,7 +642,7 @@ azmcp_is full "an Azure MCP call by prod subscription id is full" "{\"subscripti
 azmcp_is full "an Azure MCP call with a prod id in a resource path is full" "{\"resource\":\"/subscriptions/$PROD_ID/resourceGroups/rg\"}"
 azmcp_is none "an Azure MCP call by non-prod subscription id is none" "{\"subscription\":\"$STG_ID\"}"
 azmcp_is none "an Azure MCP call with no subscription is none" '{"query":"traces"}'
-azmcp_is full "an Azure MCP call naming prod is full" '{"subscription":"dcd-cftapps-prod"}'
+azmcp_is full "an Azure MCP call naming prod is full" '{"subscription":"dcd-example-prod"}'
 rm -f "$AZURE_CONFIG_DIR/azureProfile.json"
 azmcp_is none "an Azure MCP call by id with no profile is none" "{\"subscription\":\"$PROD_ID\"}"
 write_profile stg
@@ -870,7 +849,7 @@ source_is full Bash 'curl https://manage-case.platform.hmcts.net/x'
 # The kubectl context fallback runs only when kubectl is the command.
 FAKEBIN="$T/fakebin"
 mkdir -p "$FAKEBIN"
-printf '#!/bin/sh\ntouch "%s/kubectl-ran"\necho cft-prod-00-aks\n' "$T" >"$FAKEBIN/kubectl"
+printf '#!/bin/sh\ntouch "%s/kubectl-ran"\necho example-prod-00-aks\n' "$T" >"$FAKEBIN/kubectl"
 chmod +x "$FAKEBIN/kubectl"
 PATH_SAVE="$PATH"
 PATH="$FAKEBIN:$PATH"
@@ -882,16 +861,16 @@ source_is none Bash 'echo kubectl'
 [ ! -e "$T/kubectl-ran" ] && ok "kubectl is not run for a mention" || no "kubectl was run for a mention"
 source_is full Bash 'kubectl get pods'
 [ -e "$T/kubectl-ran" ] && ok "kubectl is run for a kubectl command" || no "kubectl was not run"
-source_is none Bash 'kubectl get pods --context cft-preview-00-aks'
+source_is none Bash 'kubectl get pods --context example-preview-00-aks'
 source_is full Bash 'timeout 30 kubectl get pods'
 source_is full Bash 'watch -n 5 kubectl get pods'
 source_is full Bash 'xargs -n1 kubectl get pods'
-source_is none Bash 'timeout 30 kubectl get pods --context cft-preview-00-aks'
+source_is none Bash 'timeout 30 kubectl get pods --context example-preview-00-aks'
 PATH="$PATH_SAVE"
 
 # kubectl honours the kubeconfig the command names.
 KCFG="$HOME/kube/prod-config"
-printf '#!/bin/sh\n[ "$KUBECONFIG" = "%s" ] && echo cft-prod-00-aks || echo cft-aat-00-aks\n' "$KCFG" >"$FAKEBIN/kubectl"
+printf '#!/bin/sh\n[ "$KUBECONFIG" = "%s" ] && echo example-prod-00-aks || echo example-aat-00-aks\n' "$KCFG" >"$FAKEBIN/kubectl"
 PATH="$FAKEBIN:$PATH"
 source_is full Bash "KUBECONFIG=$KCFG kubectl get pods"
 source_is full Bash "kubectl --kubeconfig $KCFG get pods"
@@ -906,7 +885,7 @@ PATH="$PATH_SAVE"
 source_is full Bash "psql \\
   -h db-prod -c \"select 1\""
 source_is full Bash "az postgres flexible-server list \\
-  --subscription DCD-CFTAPPS-PROD"
+  --subscription DCD-EXAMPLE-PROD"
 
 # An -s value that is no known subscription, such as a slot, leaves the default subscription to decide.
 write_profile prod
@@ -914,7 +893,7 @@ source_is full Bash 'az webapp config appsettings list -g rg -n app -s staging'
 write_profile stg
 source_is none Bash 'az webapp config appsettings list -g rg -n app -s staging'
 source_is none Bash "az group list -s $STG_ID"
-source_is none Bash 'az group list -s dcd-cftapps-stg'
+source_is none Bash 'az group list -s dcd-example-stg'
 
 # Real-data names inside quoted script arguments.
 : >"$DATA/Hearing Data.xlsx"

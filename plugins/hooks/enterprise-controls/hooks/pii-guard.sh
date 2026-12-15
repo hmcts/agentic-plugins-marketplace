@@ -3,12 +3,9 @@
 # before the model provider sees it. Part of the enterprise-controls plugin.
 #
 # Usage (hook JSON on stdin):
-#   pii-guard.sh tool        Claude Code: print updatedToolOutput, the tool response in its original
-#                            shape with every string redacted. It replaces what the model sees and
-#                            what the local transcript stores.
-#   pii-guard.sh tool --codex  Codex (not wired by this plugin): PostToolUse cannot replace output, but a blocking hook's reason
-#                            is sent to the model instead of the tool result. When something was
-#                            redacted this blocks with the redacted output as the reason.
+#   pii-guard.sh tool   print updatedToolOutput, the tool response in its original shape with every
+#                       string redacted. It replaces what the model sees and what the local
+#                       transcript stores.
 #
 # This guards against accidents, not deliberate evasion. Prod is recognised from the call's text, so
 # some routes are missed (see Known gaps).
@@ -72,10 +69,9 @@ HERE="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
 warn() { printf 'pii-guard: %s\n' "$*" >&2; }
 
 MODE="${1:-}"
-FLAG="${2:-}"
-case "$MODE:$FLAG" in
-    tool: | tool:--codex) ;;
-    *) printf 'usage: pii-guard tool [--codex]  (hook JSON on stdin)\n' >&2; exit 64 ;;
+case "$MODE" in
+    tool) ;;
+    *) printf 'usage: pii-guard.sh tool  (hook JSON on stdin)\n' >&2; exit 64 ;;
 esac
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -603,18 +599,11 @@ is_full || exit 0
 PATTERNS="$HERE/support/pii-patterns.jq"
 [[ -r "$PATTERNS" ]] || { warn "$PATTERNS is missing; skipping the redaction"; exit 0; }
 
-# The reason Codex shows the model replaces the tool result: a string response is used as it is,
-# anything else as compact JSON.
-RESULT="$(printf '%s' "$INPUT" | jq -c --arg codex "$FLAG" "$(cat "$PATTERNS")"'
+RESULT="$(printf '%s' "$INPUT" | jq -c "$(cat "$PATTERNS")"'
     (.tool_response // null) as $orig
     | ($orig | redact_tree) as $new
     | if $new == $orig then empty
-      elif $codex == "--codex" then
-        {decision: "block",
-         reason: ("PII was redacted from this tool output by the enterprise-controls pii-guard hook.\n"
-                  + ($new | if type == "string" then . else tojson end))}
-      else
-        {hookSpecificOutput: {hookEventName: "PostToolUse", updatedToolOutput: $new}}
+      else {hookSpecificOutput: {hookEventName: "PostToolUse", updatedToolOutput: $new}}
       end' 2>/dev/null)" \
     || { warn "redaction failed; passing the output through"; exit 0; }
 

@@ -24,6 +24,7 @@ A session counts as containerised when any of these holds:
 - `/proc/1/cgroup` mentions `docker`, `containerd`, `kubepods`, `lxc` or `podman`
 - `CODESPACES=true` or `REMOTE_CONTAINERS=true`
 - `IS_SANDBOX=1`
+- `container` is set to a non-empty value (`systemd-nspawn`, `podman` and LXC set it)
 
 The microVM Docker sandbox is recognised by `IS_SANDBOX=1`, which its image sets.
 
@@ -31,7 +32,8 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 
 ## Prerequisites
 
-- `bash` (3.2 or later, so the macOS system bash works), `jq` and `git`
+- `bash` (3.2 or later, so the macOS system bash works) and `git`
+- `jq` is required. Without it the secret filter and the PII filter let everything through, because they cannot parse the hook input. The container guard and the action log do not need it.
 - `node` and `npm` for the action log, with `@hmcts-cft/agent-hub` on `PATH`. A hook never installs it; without it there is no logging and the hook exits 0:
 
   ```bash
@@ -44,8 +46,6 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 /plugin marketplace add hmcts/agentic-plugins-marketplace
 /plugin install enterprise-controls@agentic-plugins-marketplace
 ```
-
-Codex is not covered: these are Claude Code hooks only.
 
 ## Configuration
 
@@ -112,7 +112,7 @@ Also:
 - `IS_SANDBOX=1`, or any other container signal, can also be present or set on a host.
 - toolbox and distrobox create `/run/.containerenv` but share the host's home directory, so they count as containers.
 - The agent-hub action log keeps the full hook payload, tool output included, in its local spool until the shipper takes it, and ships `tool_input` scrubbed for secrets but not for PII.
-- The secret patterns and the scripts also exist in cft-workspace (for Codex) and in `@hmcts-cft/agent-hub`, with no automatic check that the copies stay in step.
+- The secret patterns and the scripts also exist in `@hmcts-cft/agent-hub`, with no automatic check that the copies stay in step.
 
 ## Tests
 

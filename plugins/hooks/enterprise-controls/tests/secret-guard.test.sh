@@ -620,7 +620,7 @@ allows_bash 'V=$(gh auth token); kubectl create secret generic s --from-literal=
 
 allows_bash 'grep -rn foo docs/'
 
-# A search rooted at a .claude directory is refused only when that directory directly holds env files.
+# A search rooted at a .claude directory is refused only when env files sit beneath it, outside worktrees/.
 mkdir -p "$T/cl/.claude/skills"
 printf '{}\n' >"$T/cl/.claude/settings.json"
 bash_cwd_json() { jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'; }
@@ -634,9 +634,17 @@ expect 2 "blocks Grep over a .claude holding x.env" "$(grep_cwd_json ".claude" "
 rm "$T/cl/.claude/x.env"
 printf 'A=1\n' >"$T/cl/.claude/.jenkins.env"
 expect 2 "blocks Grep over a .claude holding .jenkins.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
+rm "$T/cl/.claude/.jenkins.env"
+mkdir -p "$T/cl/.claude/sub" "$T/cl/.claude/worktrees/wt"
+printf 'A=1\n' >"$T/cl/.claude/sub/y.env"
+expect 2 "blocks Grep over a .claude holding sub/y.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
+rm "$T/cl/.claude/sub/y.env"
+printf 'A=1\n' >"$T/cl/.claude/worktrees/wt/.env"
+expect 0 "allows Grep over a .claude whose only env file is under worktrees" "$(grep_cwd_json ".claude" "$T/cl")" tool
+rm "$T/cl/.claude/worktrees/wt/.env"
 allows_bash 'rg TOKEN .claude/skills'
 
-# Only a file directly inside .claude is a .claude env file; a worktree's own env file is judged by git.
+# A worktree's own env file is judged by git, not treated as a .claude env file.
 W="$T/wt"
 mkdir -p "$W/.claude/worktrees/wt"
 git -C "$W" init -q
@@ -646,6 +654,13 @@ git -C "$W" -c user.name=t -c user.email=t@t commit -qm init
 expect 0 "allows cat of a tracked file in a .claude worktree" "$(bash_cwd_json 'cat .claude/worktrees/wt/.env' "$W")" tool
 expect 0 "allows Read of a tracked file in a .claude worktree" "$(read_cwd_json ".claude/worktrees/wt/.env" "$W")" tool
 expect 2 "blocks cat .claude/foo.env" "$(bash_cwd_json 'cat .claude/foo.env' "$W")" tool
+
+# An env file at any depth under .claude is protected, except through .claude/worktrees/.
+mkdir -p "$W/.claude/sub"
+printf 'A=1\n' >"$W/.claude/sub/y.env"
+expect 2 "blocks cat .claude/sub/y.env" "$(bash_cwd_json 'cat .claude/sub/y.env' "$W")" tool
+expect 2 "blocks Read of .claude/sub/y.env" "$(read_cwd_json ".claude/sub/y.env" "$W")" tool
+rm -r "$W/.claude/sub"
 
 # Monitor is checked like Bash.
 monitor_json() { jq -nc --arg c "$1" '{hook_event_name:"PreToolUse",tool_name:"Monitor",tool_input:{command:$c}}'; }
@@ -724,26 +739,9 @@ case "$(msg_of 'cat .env')" in
     *) no "the env-file message does not show the safe forms" ;;
 esac
 
-# Codex: the full payload codex-cli 0.166 sends. Its shell tool arrives as Bash with a string
-# command, cwd is the command's working directory, and reads and searches go through the shell.
-codex_json() {
-    jq -nc --arg c "$1" --arg d "${2:-$ROOT}" '{session_id:"s",turn_id:"t",transcript_path:null,cwd:$d,
-        hook_event_name:"PreToolUse",model:"gpt-5",permission_mode:"default",tool_name:"Bash",
-        tool_use_id:"call_1",tool_input:{command:$c}}'
+cwd_bash_json() {
+    jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'
 }
-codex_prompt_json() {
-    jq -nc --arg p "$1" --arg d "$ROOT" '{session_id:"s",turn_id:"t",transcript_path:null,cwd:$d,
-        hook_event_name:"UserPromptSubmit",model:"gpt-5",permission_mode:"default",prompt:$p}'
-}
-expect 2 "Codex: blocks gh auth token" "$(codex_json "gh auth token")" tool
-expect 2 "Codex: blocks az keyvault secret show" "$(codex_json "az keyvault secret show --vault-name v --name n")" tool
-expect 2 "Codex: blocks a key read with sed" "$(codex_json "sed -n '1,200p' ~/.ssh/id_ed25519")" tool
-expect 2 "Codex: blocks a kube config read with nl" "$(codex_json "nl -ba \$HOME/.kube/config")" tool
-expect 2 "Codex: blocks rg over ~/.ssh" "$(codex_json "rg -n token ~/.ssh")" tool
-expect 0 "Codex: allows rg in the plugin" "$(codex_json "rg -n secret-guard hooks")" tool
-expect 0 "Codex: allows sed on a project file" "$(codex_json "sed -n '1,40p' README.md")" tool
-expect 2 "Codex: a secret-shaped prompt is blocked" "$(codex_prompt_json "deploy with $SECRET please")" prompt
-expect 0 "Codex: a clean prompt passes" "$(codex_prompt_json "why is the pcs-api build red?")" prompt
 
 # An argv-style command array is checked like the string form.
 argv_json() { jq -nc --arg a "$(printf '%s\n' "$@")" '{tool_name:"Bash",tool_input:{command:($a | split("\n"))}}'; }
@@ -766,7 +764,7 @@ blocks_bash "cd ~/.kube && rg token ."
 blocks_bash "cd ~/.kube && rg token"
 blocks_bash "cd ~ && rg -n token .config"
 blocks_bash "cd && grep -r token ."
-expect 2 "blocks rg . in a credential directory given as the cwd" "$(codex_json "rg token ." "$HOME/.kube")" tool
+expect 2 "blocks rg . in a credential directory given as the cwd" "$(cwd_bash_json "rg token ." "$HOME/.kube")" tool
 allows_bash "rg -n token scripts docs"
 allows_bash "rg token ~/work/app"
 allows_bash "cd ~/.kube && ls"
