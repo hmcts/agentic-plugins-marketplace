@@ -118,7 +118,7 @@ No code, no deploy. Output of Path A is a published `api-cp-*` artefact register
 | 8 | Monitor deploy → dev (pipeline-triggered) / SIT (release) | **`deployer`** | Dev: pipeline; SIT: **Human** | 6–7 | Deployed dark, smoke-checked → feature stays behind its toggle until a human/product decision flips it |
 | 9 | Sync AMP catalog if spec metadata changed | **`catalog-publisher`** | Auto (on drift) | 7 | — |
 | 10 | Raise PR | `gh` + `conventional-commit` skill | Human | — | — |
-| 10b | Post JIRA update (optional) | `context/jira-integration.md` convention | Human (only when requested) | — | Comment posted, linking the PR(s) → done |
+| 10b | Post JIRA update (optional) | **`jira-update`** skill (`context/jira-integration.md` convention, `guard-jira` hook) | Human (only when requested) | — | Comment posted, linking the PR(s) → done |
 
 ## Definition of Ready / Definition of Done
 
@@ -206,5 +206,5 @@ docs/pipeline/
 - Do not store PII, case data, or court reference numbers in artefacts or prompts.
 - Azure integrations use the Azure SDK via Managed Identity — no connection strings, SAS tokens, or account keys in code, config, env vars, or Helm values.
 - **JIRA is create-only** (new comments/tickets only, never edit/delete existing content) and
-  accessed only via the `AMP_JIRA_TOKEN*` env var(s), never the Atlassian MCP connector — see
+  written only through `twg` with the `jira-update` skill, never curl or the Atlassian MCP connector — see
   `context/jira-integration.md`. Only post when the user explicitly asks or approves.

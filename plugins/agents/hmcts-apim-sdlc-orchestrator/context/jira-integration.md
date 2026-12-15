@@ -7,17 +7,13 @@ never a substitute for the ticket's own description, status, or fields.
 
 ### Access
 
-- This workspace's JIRA is a self-hosted Jira Server/Data Center instance at
-  `https://tools.hmcts.net/jira`, not Atlassian Cloud — use REST API **v2**
-  (`https://tools.hmcts.net/jira/rest/api/2/...`), not v3.
-- Auth: `Authorization: Bearer $AMP_JIRA_TOKEN` (a Personal Access Token env var, not a
-  Basic email:token pair). The env var name may carry a numeric suffix in a given environment
-  (e.g. `AMP_JIRA_TOKEN_1`) — check what's actually set (`env | grep -i AMP_JIRA_TOKEN`) rather
-  than assuming the bare name.
-- **Never use the Atlassian MCP connector** for JIRA or Confluence access in this workspace,
-  even if it becomes authenticated/available. Only ever use the `AMP_JIRA_TOKEN*` env var(s).
-- Comment bodies use Jira wiki markup, not Markdown — `h4. Heading`, `{{monospace}}`,
-  `*bullet*`. Confirm this against the target instance before assuming Markdown renders.
+- AMP tickets live in Atlassian Cloud at `https://hmcts.atlassian.net`.
+- Read and write through the `twg` CLI only (`twg jira workitem ...`, `--site hmcts.atlassian.net`).
+  Do not call the Jira REST API with curl, and do not use the Atlassian MCP connector.
+- Comment and description bodies are markdown (`--body-format markdown`,
+  `--description-format markdown`). Jira wiki markup is rejected.
+- Pass the body inline. A body built by the shell (`$(cat file)`) cannot be checked by the
+  `guard-jira` hook.
 
 ### Hard rule: create-only
 
@@ -39,17 +35,29 @@ proactively. A natural point is once a PR (or PRs, for a cross-repo change) exis
 story's linked ticket: summarise the change and link the PR(s) so the ticket reflects what
 shipped, without duplicating the ticket's own description/ACs.
 
-### Comment format
+### Writing tickets and comments
 
-Keep it concise, professional, and structured with only the headings that apply:
+Use the `jira-update` skill. It reads the ticket and checks every PR first, drafts from a fixed
+template, shows the text, posts through `twg`, and reads the ticket back. The `guard-jira` hook
+asks for approval on every `twg jira workitem` write and lists any problems.
 
-- **Summary** — for an enhancement/feature: what changed, key implementation details, expected
-  behaviour.
-- **RCA** — for a defect/bug: the root cause and the fix/approach taken.
-- **Implementation** — key technical decisions worth surfacing (schema/contract changes,
-  cross-repo dependencies) — not a restatement of the diff.
-- **PR** — link every relevant PR (multiple, for a cross-repo change spanning an `api-cp-*` spec
-  and its `service-cp-*` consumer).
+**New ticket** — summary at most 120 characters; description at most 250 words with
+**Problem**, **Outcome**, **Scope**, **Acceptance criteria** (Given / When / Then) and **Links**.
 
-Don't repeat information already in the ticket's description unless needed for context. Don't
-pad with implementation detail that doesn't help a reader decide whether the ticket is resolved.
+**Comment** — one type per comment, at most 80 words (**Done** at most 150):
+
+- **Progress** — what changed, with PR or environment evidence.
+- **Decision** — the decision, the reason, who decided.
+- **Blocker** — what is blocked, by what or whom, what is needed.
+- **Done** — each acceptance criterion and how it was checked.
+- **Summary** / **RCA** / **Implementation** / **PR** — the PR update once a PR exists: what
+  changed or the root cause and fix, key technical decisions, and every relevant PR linked.
+
+Rules for every write:
+
+- State the current outcome, not the history of the discussion ("we discussed", "I tried",
+  "earlier" do not belong in Jira).
+- Don't repeat what the description or an earlier comment already says.
+- Only name PRs, statuses and environments checked in the same session.
+- Out-of-scope findings become a suggested new ticket, not extra text.
+- No AI attribution, personal data, secrets, or dates the user did not give.
