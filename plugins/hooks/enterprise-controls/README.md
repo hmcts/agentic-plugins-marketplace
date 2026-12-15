@@ -16,10 +16,9 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 The PII filter is ported unchanged. The secret filter differs from the filter it was ported from:
 
 - it also checks Monitor commands;
-- a Grep with no path is checked against the session's working directory;
-- the credential-directory match is anchored;
-- `.claude` env files at any depth are protected, except a tracked file read directly inside `.claude/worktrees/`;
-- a search of a `.claude` directory is refused only when env files exist beneath it.
+- a Grep with no path, or an `rg` or `grep -r` with no path, is checked against the session's working directory;
+- the credential-directory match is anchored and canonicalised;
+- the `github_pat_` pattern was added.
 
 The action log redacts PII-shaped values (the PII filter's patterns, applied always, not only for production) from the summary and input it sends.
 
@@ -101,7 +100,7 @@ To install the plugin for every user, put this in `managed-settings.json` (`/etc
 
 Both filters guard against accidents, not deliberate evasion. The hooks see a command or a path, never the whole of what a process does.
 
-Secret filter: it is a denylist of known exposures, so a command it does not recognise is not checked. It judges the text of a Bash command, not the output.
+Secret filter: it is a denylist of known exposures, so a command it does not recognise is not checked. It judges the text of a Bash command, not the output. A tracked `.env` file inside a Claude worktree under `.claude/` cannot be read, and searches of a `.claude` directory are always refused.
 
 PII filter:
 

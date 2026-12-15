@@ -151,8 +151,22 @@ grep -q "$SECRET" "$(body)" && no "the secret reached the body" || ok "the secre
 reset
 send "$(pl Write "$(jq -nc --arg c "token=$SECRET" '{file_path: "/a", content: $c}')")"
 is "a secret only in the input: summary kept, input redacted" '.actions[0] | .summary == "/a" and .input == {redacted: "secret"}'
+reset
+PAT="github""_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRS"
+send "$(pl Write "$(jq -nc --arg c "token=$PAT" '{file_path: "/a", content: $c}')")"
+is "a fine-grained GitHub token in the input is sent redacted" '.actions[0] | .input == {redacted: "secret"}'
+grep -q "$PAT" "$(body)" && no "the fine-grained token reached the body" || ok "the fine-grained token is nowhere in the body"
 
 # Limits the hub validates
+reset
+start=$(date +%s)
+rep a 2000000 >"$T/big"
+jq -nc --rawfile c "$T/big" '{hook_event_name: "PostToolUse", session_id: "sess-1", tool_use_id: "toolu_01", tool_name: "Write", tool_input: {file_path: "/a", content: $c}, cwd: "/nonexistent/dir", tool_response: {}}' >"$T/big.json"
+start=$(date +%s)
+send "$(cat "$T/big.json")"
+took=$(($(date +%s) - start))
+[ "$took" -le 3 ] && ok "a 2 MB Write is recorded in ${took}s" || no "a 2 MB Write took ${took}s"
+is "the 2 MB Write's record meets the limits" '.actions[0] | (.input | tojson | utf8bytelength <= 4096) and (.summary | length <= 500) and .summary == "/a"'
 reset
 send "$(pl Bash "$(jq -nc --arg c "$(rep a 10000)" '{command: $c}')")"
 is "an oversize input is cut to a truncated string within 4096 bytes" '.actions[0].input | (has("truncated")) and (tojson | utf8bytelength <= 4096) and (tojson | utf8bytelength > 4000)'

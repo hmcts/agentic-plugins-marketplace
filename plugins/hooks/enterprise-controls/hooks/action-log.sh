@@ -115,8 +115,8 @@ build_record() {
             tool_use_id: (if ($tid | length) <= 200 and ($tid | test("^[A-Za-z0-9:_-]+$")) then $tid
                           else "spool-" + ($tool | gsub("[^A-Za-z0-9:_-]"; "_") | .[0:100]) + "-" + $uniq end),
             tool_name: $tool,
-            summary: (summarise($tool; $in) | redact_tree | sendable),
-            input: ((.tool_input // {}) | redact_tree | walk(if type == "string" then sendable
+            summary: (summarise($tool; $in) | .[0:500] | redact_tree | sendable),
+            input: ((.tool_input // {}) | walk(if type == "string" then .[0:4096] else . end) | redact_tree | walk(if type == "string" then sendable
                                                elif type == "object" then with_entries(.key |= sendable)
                                                else . end)),
             is_error: ($ev == "PostToolUseFailure" or $resp.is_error == true or $resp.interrupted == true),

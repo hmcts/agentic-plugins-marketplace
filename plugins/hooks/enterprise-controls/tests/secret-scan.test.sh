@@ -47,6 +47,7 @@ more prose")" = 0 ] && ok "the bash scan catches $1" || no "the bash scan missed
 }
 
 catches github "gh""p_$(rep A1b2C3d4 4)"
+catches "a fine-grained GitHub token" "github""_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRS"
 catches jwt "ey""J$(rep a 24).payload.sig"
 catches "an Azure account key" "DefaultEndpointsProtocol=https;Account""Key=abc"
 catches "a private key header" "-----BEGIN"" RSA PRIVATE KEY-----"
@@ -79,8 +80,8 @@ printf '# only a comment\n\n' >"$T/lib/secret-patterns"
 grep -q ' $' "$PATTERNS" && no "secret-patterns has a line with a trailing space" ||
     ok "secret-patterns has no trailing spaces"
 patterns=$(grep -cEv '^(#|$)' "$PATTERNS")
-[ "$patterns" = 7 ] && ok "secret-patterns parses to 7 patterns" ||
-    no "secret-patterns parses to $patterns patterns, not 7"
+[ "$patterns" = 8 ] && ok "secret-patterns parses to 8 patterns" ||
+    no "secret-patterns parses to $patterns patterns, not 8"
 
 # secret_scan_text scans a string without a temp file, and its match survives pipefail.
 text_status() { (set -euo pipefail; source "$LIB"; s=0; secret_scan_text "$1" || s=$?; echo "$s"); }

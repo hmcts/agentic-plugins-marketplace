@@ -25,7 +25,8 @@
 # Listing names is allowed: env and printenv piped straight into grep -oE '^[A-Za-z_][A-Za-z0-9_]*=',
 # and compgen -e. A bare env, printenv, set, export -p or declare -p is refused.
 #
-# An untracked .env file (not an example) and a .env file under .claude/ may be named but not read: ls, stat, test, touch, rm, chmod, mkdir, echo, printf, find without -exec, git status,
+# An untracked .env file (not an example) and a .env file under .claude/ may be named but not
+# read: ls, stat, test, touch, rm, chmod, mkdir, echo, printf, find without -exec, git status,
 # ls-files, check-ignore and rm, writes with cp, mv, > or tee ... >/dev/null, source (after which the
 # command may not print variables), --env-file for docker commands that do not print the environment,
 # and the names-only grep over the file (plus grep -c/-q/-l) pass. cat, head, grep, sed, rg, a name
@@ -112,7 +113,7 @@ check_paths() {
     done
 }
 
-ENV_MSG="a .env file or a \`.claude/*.env\` file holds credentials, so reading its values is refused. For names only use \"grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' .env\"; to run something with its values use 'set -a; . ./.env; set +a' and then the command, or pass '--env-file .env'."
+ENV_MSG="a .env file holds credentials, so reading its values is refused. For names only use \"grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' .env\"; to run something with its values use 'set -a; . ./.env; set +a' and then the command, or pass '--env-file .env'."
 # What may precede a .env file name; < and > let a redirect touch it.
 LEFT_ENV="(^|[/[:space:]\"'=:<>])"
 
@@ -134,12 +135,11 @@ env_tracked() {
 
 # env_scan <text>: count the protected env files the text names. Sets ENV_N and, for each mention,
 # ENV_LEADS[i]: the text before it, which shows whether a redirect or --env-file introduces it.
-# Protected: any .env file at any depth under a .claude directory except through .claude/worktrees/
-# (a worktree's own env files are judged by git), and a .env file that is not an example and that git
-# does not track.
+# Protected: any .claude/ env file, and a .env file that is not an example and that git does not
+# track.
 env_scan() {
     local rest="$1" consumed="" before m0 m1 suffix file dir
-    local claude_re="${LEFT_ENV}\\.claude/([^[:space:]\"'<>]*/)?[^[:space:]\"'<>/]*\\.env$END"
+    local claude_re="${LEFT_ENV}\\.claude/[^[:space:]\"'<>]*\\.env$END"
     local env_re="${LEFT_ENV}\\.env((\\.[A-Za-z0-9_-]+)*)$END"
     ENV_N=0
     ENV_LEADS=()
@@ -147,10 +147,8 @@ env_scan() {
         m0="${BASH_REMATCH[0]}"
         m1="${BASH_REMATCH[1]}"
         before="${rest%%"$m0"*}"
-        if [[ "${m0##*.claude/}" != worktrees/* ]]; then
-            ENV_LEADS[ENV_N]="$consumed$before$m1"
-            ENV_N=$((ENV_N + 1))
-        fi
+        ENV_LEADS[ENV_N]="$consumed$before$m1"
+        ENV_N=$((ENV_N + 1))
         consumed="$consumed$before$m0"
         rest="${rest#*"$m0"}"
     done
@@ -190,21 +188,18 @@ env_tool_check() {
     [ "$ENV_N" = 0 ] || block "$ENV_MSG"
 }
 
-# Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
+# Grep over a whole credential directory, or all of $HOME, reads the keys inside it. An existing
+# directory is also judged by its resolved path, so .., // and symlinks cannot hide the root.
 check_search_root() {
-    path_rule "^$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
-    # A .claude directory holding env files at any depth, worktrees included, is a credential directory.
-    if [[ "$TARGET" =~ (^|/)\.claude/?$ ]]; then
-        local dir="${TARGET%/}" f
-        case "$dir" in
-            \~ | \~/*) dir="${HOME:-}${dir:1}" ;;
-            '$HOME' | '$HOME/'*) dir="${HOME:-}${dir:5}" ;;
-            '${HOME}' | '${HOME}/'*) dir="${HOME:-}${dir:7}" ;;
-        esac
-        case "$dir" in *'$'*) block "a .claude directory named through a variable cannot be checked for credential files and was not read. $SAFE_ELSEWHERE." ;; esac
-        f="$(find -H "$dir" -maxdepth 4 -name '*.env' -print -quit 2>/dev/null)"
-        [ -z "$f" ] || block "a .claude directory that holds .env files is a credential store and was not read. $SAFE_ELSEWHERE."
-    fi
+    local p="$TARGET" c slash=/
+    while [[ "$p" == *//* ]]; do p="${p//\/\//$slash}"; done
+    c="$p"
+    [ ! -d "$p" ] || c="$(cd "$p" 2>/dev/null && pwd -P)" || c="$p"
+    for TARGET in "$p" "$c"; do
+        path_rule "^$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
+        # A .claude directory holds the .claude/*.env files.
+        path_rule "(^|/)\\.claude/?$" "a .claude directory, which holds env files,"
+    done
 }
 
 # unquote <word>: set UQ to the word without the quotes a shell would strip from its ends.
@@ -370,7 +365,7 @@ search_root_rule() {
 # xargs) refuses the same roots as the Grep tool. Relative operands resolve against SEARCH_DIR,
 # which starts at the tool's cwd and follows cd; a directory entered by cd or -C is itself a root.
 check_search() {
-    local prog="${1##*/}" dir="$SEARCH_DIR" entered="$SEARCH_ENTERED" found=0 a
+    local prog="${1##*/}" dir="$SEARCH_DIR" entered="$SEARCH_ENTERED" found=0 a pos=0 rec=0
     shift
     if [ "$prog" = xargs ]; then
         while [ "$#" -gt 0 ]; do
@@ -411,12 +406,21 @@ check_search() {
         *) return 0 ;;
     esac
     [ "$entered" = 1 ] && search_root_rule "$dir"
+    case "$prog" in rg | ag | ack | git) rec=1 ;; esac
     for a in "$@"; do
         unquote "$a"
+        case "$UQ" in
+            --recursive) rec=1 ;;
+            --*) ;;
+            -*[rR]*) rec=1 ;;
+        esac
         case "$UQ" in -* | '') continue ;; esac
+        pos=$((pos + 1))
         join_dir "$dir" "$UQ"
         search_root_rule "$JOINED"
     done
+    # A recursive search whose only operand is the pattern reads the working directory.
+    if [ "$rec" = 1 ] && [ "$pos" -le 1 ]; then search_root_rule "$dir"; fi
 }
 
 # cmd_words <segment>: set CMD to the command word and ARGS to its arguments, after dropping

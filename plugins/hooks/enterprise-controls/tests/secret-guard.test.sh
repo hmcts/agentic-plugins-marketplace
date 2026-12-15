@@ -57,6 +57,7 @@ expect 0 "an empty prompt passes" "$(prompt_json "")" prompt
 mkdir "$T/tmp"
 SECRET="gh""p_$(rep A1b2C3d4 4)"
 expect 2 "a secret-shaped prompt is blocked" "$(prompt_json "my token is $SECRET thanks")" prompt
+expect 2 "a fine-grained GitHub token in a prompt is blocked" "$(prompt_json "use github""_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRS please")" prompt
 if grep -qF "$SECRET" "$T/out" "$T/err"; then
     no "the blocked output repeats the secret"
 else
@@ -203,8 +204,25 @@ HOME="$T/gh" expect 2 "blocks a pathless Grep from \$HOME" "$(grep_pattern_cwd_j
 HOME="$T/gh" expect 2 "blocks a pathless Grep from ~/.ssh" "$(grep_pattern_cwd_json "$T/gh/.ssh")" tool
 HOME="$T/gh" expect 0 "allows a pathless Grep from an ordinary directory" "$(grep_pattern_cwd_json "$T/gh/proj")" tool
 
-# Only a home directory, or a credential directory under one, is a search root to refuse.
+# A search root is resolved first, so .., // and /./ cannot hide a home or credential directory.
+bash_cwd_json() { jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'; }
 grep_path_cwd_json() { jq -nc --arg p "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Grep",cwd:$d,tool_input:{pattern:"x",path:$p}}'; }
+HOME="$T/gh" expect 2 "blocks Grep over .. from a directory under \$HOME" "$(grep_path_cwd_json '..' "$T/gh/proj")" tool
+HOME="$T/gh" expect 2 "blocks rg over .. from a directory under \$HOME" "$(bash_cwd_json 'rg password ..' "$T/gh/proj")" tool
+HOME="$T/gh" expect 2 "blocks Grep over \$HOME//.ssh" "$(grep_json "$T/gh//.ssh")" tool
+HOME="$T/gh" expect 2 "blocks Grep over \$HOME/proj/../.ssh" "$(grep_json "$T/gh/proj/../.ssh")" tool
+HOME="$T/gh" expect 2 "blocks Grep over \$HOME/./.ssh" "$(grep_json "$T/gh/./.ssh")" tool
+HOME="$T/gh" expect 0 "allows Grep over /srv/root" "$(grep_json /srv/root)" tool
+
+# A recursive search with no path operand searches the cwd; a plain grep reads stdin.
+HOME="$T/gh" expect 2 "blocks rg with no path from \$HOME" "$(bash_cwd_json 'rg password' "$T/gh")" tool
+HOME="$T/gh" expect 2 "blocks grep -rn with no path from \$HOME" "$(bash_cwd_json 'grep -rn password' "$T/gh")" tool
+HOME="$T/gh" expect 2 "blocks rg -e with no path from \$HOME" "$(bash_cwd_json 'rg -e password' "$T/gh")" tool
+HOME="$T/gh" expect 0 "allows rg with no path from an ordinary directory" "$(bash_cwd_json 'rg foo' "$T/gh/proj")" tool
+HOME="$T/gh" expect 0 "allows grep without -r from \$HOME" "$(bash_cwd_json 'grep foo' "$T/gh")" tool
+HOME="$T/gh" expect 0 "allows rg with a path from \$HOME" "$(bash_cwd_json 'rg foo proj' "$T/gh")" tool
+
+# Only a home directory, or a credential directory under one, is a search root to refuse.
 HOME="$T/gh" expect 0 "allows Grep with a glob from /srv/root" "$(grep_glob_cwd_json '*.ts' /srv/root)" tool
 HOME="$T/gh" expect 0 "allows Grep over src/root from /repo" "$(grep_path_cwd_json 'src/root' /repo)" tool
 HOME="$T/gh" expect 0 "allows Grep over /data/home/bob" "$(grep_json /data/home/bob)" tool
@@ -644,63 +662,12 @@ allows_bash 'V=$(gh auth token); kubectl create secret generic s --from-literal=
 
 allows_bash 'grep -rn foo docs/'
 
-# A search rooted at a .claude directory is refused only when env files sit beneath it, worktrees included.
-mkdir -p "$T/cl/.claude/skills"
-printf '{}\n' >"$T/cl/.claude/settings.json"
-bash_cwd_json() { jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'; }
-grep_cwd_json() { jq -nc --arg p "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Grep",cwd:$d,tool_input:{pattern:"x",path:$p}}'; }
-expect 0 "allows grep -rn over a .claude with no env files" "$(bash_cwd_json 'grep -rn foo .claude' "$T/cl")" tool
-expect 0 "allows Grep over a .claude with no env files" "$(grep_cwd_json ".claude" "$T/cl")" tool
-printf 'A=1\n' >"$T/cl/.claude/x.env"
-expect 2 "blocks grep -rn over a .claude holding x.env" "$(bash_cwd_json 'grep -rn foo .claude' "$T/cl")" tool
-expect 2 "blocks rg over .claude/ holding x.env" "$(bash_cwd_json 'rg TOKEN .claude/' "$T/cl")" tool
-expect 2 "blocks Grep over a .claude holding x.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
-rm "$T/cl/.claude/x.env"
-printf 'A=1\n' >"$T/cl/.claude/.jenkins.env"
-expect 2 "blocks Grep over a .claude holding .jenkins.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
-rm "$T/cl/.claude/.jenkins.env"
-mkdir -p "$T/cl/.claude/sub" "$T/cl/.claude/worktrees/wt"
-printf 'A=1\n' >"$T/cl/.claude/sub/y.env"
-expect 2 "blocks Grep over a .claude holding sub/y.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
-rm "$T/cl/.claude/sub/y.env"
-printf 'A=1\n' >"$T/cl/.claude/worktrees/wt/.env"
-expect 2 "blocks grep -rn over a .claude whose only env file is under worktrees" "$(bash_cwd_json 'grep -rn T .claude' "$T/cl")" tool
-rm "$T/cl/.claude/worktrees/wt/.env"
+# A search rooted at a .claude directory reads its env files.
+blocks_bash 'grep -r TOKEN .claude'
+blocks_bash 'rg TOKEN .claude/'
+blocks_bash 'cd apps/pcs && grep -rn TOKEN .claude'
+expect 2 "blocks Grep over .claude" "$(grep_json ".claude")" tool
 allows_bash 'rg TOKEN .claude/skills'
-expect 2 "blocks grep -rn over \$CLAUDE_PROJECT_DIR/.claude" "$(bash_cwd_json 'grep -rn T $CLAUDE_PROJECT_DIR/.claude' "$T/cl")" tool
-expect 2 "blocks grep -rn over \"\$PWD/.claude\"" "$(bash_cwd_json 'grep -rn T "$PWD/.claude"' "$T/cl")" tool
-
-# The ~ and $HOME forms of a .claude search root are expanded against HOME, and a symlinked .claude is followed.
-mkdir -p "$T/h/proj/.claude" "$T/h/real/.claude"
-printf 'A=1\n' >"$T/h/proj/.claude/agent.env"
-printf 'A=1\n' >"$T/h/real/.claude/agent.env"
-mkdir -p "$T/h/linked"
-ln -s "$T/h/real/.claude" "$T/h/linked/.claude"
-HOME="$T/h" expect 2 "blocks rg over ~/proj/.claude holding agent.env" "$(bash_json 'rg TOKEN ~/proj/.claude')" tool
-HOME="$T/h" expect 2 "blocks rg over \$HOME/proj/.claude holding agent.env" "$(bash_json 'rg TOKEN $HOME/proj/.claude')" tool
-HOME="$T/h" expect 2 "blocks rg over \${HOME}/proj/.claude/ holding agent.env" "$(bash_json 'rg TOKEN ${HOME}/proj/.claude/')" tool
-HOME="$T/h" expect 2 "blocks Grep over ~/proj/.claude holding agent.env" "$(grep_json '~/proj/.claude')" tool
-HOME="$T/h" expect 2 "blocks rg over a .claude that is a symlink to one holding agent.env" "$(bash_json "rg TOKEN $T/h/linked/.claude")" tool
-rm "$T/h/proj/.claude/agent.env"
-HOME="$T/h" expect 0 "allows rg over ~/proj/.claude with no env files" "$(bash_json 'rg TOKEN ~/proj/.claude')" tool
-
-# A worktree's own env file is judged by git, not treated as a .claude env file.
-W="$T/wt"
-mkdir -p "$W/.claude/worktrees/wt"
-git -C "$W" init -q
-printf 'A=1\n' >"$W/.claude/worktrees/wt/.env"
-git -C "$W" add -f .claude/worktrees/wt/.env
-git -C "$W" -c user.name=t -c user.email=t@t commit -qm init
-expect 0 "allows cat of a tracked file in a .claude worktree" "$(bash_cwd_json 'cat .claude/worktrees/wt/.env' "$W")" tool
-expect 0 "allows Read of a tracked file in a .claude worktree" "$(read_cwd_json ".claude/worktrees/wt/.env" "$W")" tool
-expect 2 "blocks cat .claude/foo.env" "$(bash_cwd_json 'cat .claude/foo.env' "$W")" tool
-
-# An env file at any depth under .claude is protected, except through .claude/worktrees/.
-mkdir -p "$W/.claude/sub"
-printf 'A=1\n' >"$W/.claude/sub/y.env"
-expect 2 "blocks cat .claude/sub/y.env" "$(bash_cwd_json 'cat .claude/sub/y.env' "$W")" tool
-expect 2 "blocks Read of .claude/sub/y.env" "$(read_cwd_json ".claude/sub/y.env" "$W")" tool
-rm -r "$W/.claude/sub"
 
 # Monitor is checked like Bash.
 monitor_json() { jq -nc --arg c "$1" '{hook_event_name:"PreToolUse",tool_name:"Monitor",tool_input:{command:$c}}'; }
