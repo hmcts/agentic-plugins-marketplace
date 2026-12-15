@@ -13,8 +13,8 @@
 # macOS has no /proc, so only the file and environment signals apply there.
 #
 # The verdict is cached per session in ${TMPDIR:-/tmp}/enterprise-controls-<uid>/, keyed by session_id;
-# without a session_id nothing is cached. Only the detection fails closed: a missing jq warns and
-# allows, so a session is never bricked. ENTERPRISE_CONTROLS_ALLOW_HOST=1 turns the guard off.
+# without a session_id nothing is cached. jq is only needed to read session_id: without it the
+# detection still runs, uncached. ENTERPRISE_CONTROLS_ALLOW_HOST=1 turns the guard off.
 # ENTERPRISE_CONTROLS_TEST_ROOT is for the tests: it prefixes every probed file path.
 #
 # Bash 3.2 compatible: macOS runs hooks under /bin/bash.
@@ -28,11 +28,6 @@ case "$MODE" in
 esac
 
 [[ "${ENTERPRISE_CONTROLS_ALLOW_HOST:-}" == 1 ]] && exit 0
-
-if ! command -v jq >/dev/null 2>&1; then
-    [[ "$MODE" == check ]] && printf 'container-guard: jq not found; skipping the check\n' >&2
-    exit 0
-fi
 
 PFX="${ENTERPRISE_CONTROLS_TEST_ROOT:-}"
 
@@ -69,7 +64,10 @@ if [[ "$MODE" == notice ]]; then
     exit 0
 fi
 
-SID="$(printf '%s' "$INPUT" | jq -r '.session_id // "" | if type == "string" then . else "" end' 2>/dev/null)"
+SID=""
+if command -v jq >/dev/null 2>&1; then
+    SID="$(printf '%s' "$INPUT" | jq -r '.session_id // "" | if type == "string" then . else "" end' 2>/dev/null)"
+fi
 SID="${SID//[^A-Za-z0-9_-]/}"
 
 CACHE_DIR="${TMPDIR:-/tmp}/enterprise-controls-$(id -u)"

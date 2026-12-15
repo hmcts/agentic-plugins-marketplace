@@ -97,6 +97,9 @@ blocks_read '$HOME/.kube/config'
 allows_read "~/.kube/cache/discovery/x.json"
 blocks_read "~/.config/gh/hosts.yml"
 blocks_read "/home/someone/.claude/.credentials.json"
+blocks_read "$ROOT/.claude/.jenkins.env"
+blocks_read ".claude/.jenkins.env"
+allows_read "$ROOT/.claude/settings.json"
 blocks_read "~/.config/twg/auth-profiles.json"
 blocks_read "/home/someone/.config/twg/auth.conf"
 blocks_read "~/.config/f5-cli/bridge"
@@ -392,6 +395,11 @@ allows_bash 'source .env'
 allows_bash '. ./.env'
 allows_bash 'set -a; . ./.env; set +a; ./run.sh'
 allows_bash 'set -a; source ./app/.env.local; set +a'
+allows_bash 'ls .claude/.jenkins.env'
+allows_bash 'touch .claude/.jenkins.env'
+allows_bash 'cp /tmp/j.env .claude/.jenkins.env'
+blocks_bash 'cut -d= -f1 .claude/.jenkins.env'
+allows_bash 'source .claude/.jenkins.env'
 allows_bash 'cat .env.example'
 blocks_bash 'cat .env'
 blocks_bash 'cat < .env'
@@ -448,6 +456,7 @@ allows_bash "env | grep -oE $N"
 allows_bash "env | grep -Eo $N | sort"
 allows_bash "printenv | grep -oE $N | grep PCS"
 allows_bash "grep -oE $N .env"
+allows_bash "grep -oE $N .claude/.jenkins.env"
 allows_bash "grep -o -E $N < .env | sort"
 blocks_bash "grep -oE '^[A-Za-z_][A-Za-z0-9_]*' .env"
 blocks_bash "grep -oE $N -A1 .env"
@@ -611,6 +620,13 @@ allows_bash 'V=$(gh auth token); kubectl create secret generic s --from-literal=
 
 allows_bash 'grep -rn foo docs/'
 
+# A search rooted at a .claude directory reads its env files.
+blocks_bash 'grep -r TOKEN .claude'
+blocks_bash 'rg TOKEN .claude/'
+blocks_bash 'cd apps/pcs && grep -rn TOKEN .claude'
+expect 2 "blocks Grep over .claude" "$(grep_json ".claude")" tool
+allows_bash 'rg TOKEN .claude/skills'
+
 # Backticks next to a .env name are never parsed.
 blocks_bash 'echo `cat .env`'
 blocks_bash "printf '%s\n' \`cat .env\`"
@@ -648,6 +664,11 @@ blocks_bash 'F=.env; cat $F'
 blocks_bash '[ -f .env ] && cat .env'
 blocks_bash 'ls .env; cat .env'
 blocks_bash 'echo "$(cat .env)"'
+blocks_bash 'cat .claude/.jenkins.env'
+blocks_bash 'head .claude/.jenkins.env'
+blocks_bash 'cp .claude/.jenkins.env /tmp/j'
+blocks_bash 'grep USER .claude/.jenkins.env'
+blocks_read ".claude/.jenkins.env"
 expect 2 "blocks Grep on an untracked .env" "$(grep_json "$R/.env")" tool
 expect 2 "blocks Grep with a .env glob" "$(grep_glob_json '.env*')" tool
 blocks_read "$R/.env"

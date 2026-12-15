@@ -25,7 +25,7 @@
 # Listing names is allowed: env and printenv piped straight into grep -oE '^[A-Za-z_][A-Za-z0-9_]*=',
 # and compgen -e. A bare env, printenv, set, export -p or declare -p is refused.
 #
-# An untracked .env file (not an example) may be named but not read: ls, stat, test, touch, rm, chmod, mkdir, echo, printf, find without -exec, git status,
+# An untracked .env file (not an example) and a .claude/*.env file may be named but not read: ls, stat, test, touch, rm, chmod, mkdir, echo, printf, find without -exec, git status,
 # ls-files, check-ignore and rm, writes with cp, mv, > or tee ... >/dev/null, source (after which the
 # command may not print variables), --env-file for docker commands that do not print the environment,
 # and the names-only grep over the file (plus grep -c/-q/-l) pass. cat, head, grep, sed, rg, a name
@@ -114,7 +114,7 @@ check_paths() {
     done
 }
 
-ENV_MSG="a .env file holds credentials, so reading its values is refused. For names only use \"grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' .env\"; to run something with its values use 'set -a; . ./.env; set +a' and then the command, or pass '--env-file .env'."
+ENV_MSG="a .env file or a \`.claude/*.env\` file holds credentials, so reading its values is refused. For names only use \"grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' .env\"; to run something with its values use 'set -a; . ./.env; set +a' and then the command, or pass '--env-file .env'."
 # What may precede a .env file name; < and > let a redirect touch it.
 LEFT_ENV="(^|[/[:space:]\"'=:<>])"
 
@@ -136,12 +136,25 @@ env_tracked() {
 
 # env_scan <text>: count the protected env files the text names. Sets ENV_N and, for each mention,
 # ENV_LEADS[i]: the text before it, which shows whether a redirect or --env-file introduces it.
-# Protected: a .env file that is not an example and that git does not track.
+# Protected: any .claude/*.env file, and a .env file that is not an example and that git does not
+# track.
 env_scan() {
     local rest="$1" consumed="" before m0 m1 suffix file dir
+    local claude_re="${LEFT_ENV}\\.claude/[^[:space:]\"'<>]*\\.env$END"
     local env_re="${LEFT_ENV}\\.env((\\.[A-Za-z0-9_-]+)*)$END"
     ENV_N=0
     ENV_LEADS=()
+    while [[ "$rest" =~ $claude_re ]]; do
+        m0="${BASH_REMATCH[0]}"
+        m1="${BASH_REMATCH[1]}"
+        before="${rest%%"$m0"*}"
+        ENV_LEADS[ENV_N]="$consumed$before$m1"
+        ENV_N=$((ENV_N + 1))
+        consumed="$consumed$before$m0"
+        rest="${rest#*"$m0"}"
+    done
+    rest="$1"
+    consumed=""
     while [[ "$rest" =~ $env_re ]]; do
         m0="${BASH_REMATCH[0]}"
         m1="${BASH_REMATCH[1]}"
@@ -179,6 +192,8 @@ env_tool_check() {
 # Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
 check_search_root() {
     path_rule "$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
+    # A .claude directory holds the .claude/*.env files.
+    path_rule "(^|/)\\.claude/?$" "a .claude directory, which holds env files,"
 }
 
 # unquote <word>: set UQ to the word without the quotes a shell would strip from its ends.

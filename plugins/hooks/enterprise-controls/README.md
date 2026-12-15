@@ -2,6 +2,8 @@
 
 HMCTS policy controls for AI coding agents, as Claude Code hooks that work in any repository: container-only sessions, a secret filter, a PII filter and agent-hub action logging.
 
+These are best-effort guards against accidents, not against deliberate evasion. Each control has an off switch that any user can set (see Configuration).
+
 ## Controls
 
 | Control | What it does | Events |
@@ -26,7 +28,7 @@ A session counts as containerised when any of these holds:
 
 The microVM Docker sandbox is recognised by `IS_SANDBOX=1`, which its image sets.
 
-macOS has no `/proc`, so only the file and environment checks apply there. The verdict is cached per session in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/`, keyed by `session_id`; with no `session_id` nothing is cached. Only the detection fails closed: with `jq` missing the hook warns and allows.
+macOS has no `/proc`, so only the file and environment checks apply there. The verdict is cached per session in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/`, keyed by `session_id`; with no `session_id` nothing is cached. `jq` is only needed to read `session_id`; without it the detection still runs, uncached.
 
 ## Prerequisites
 
@@ -70,9 +72,9 @@ echo '{"session_id":"demo","tool_name":"Bash","tool_input":{"command":"ls"}}' \
 
 A prompt or command that would expose a credential is refused the same way, without echoing the matched text.
 
-## Enforcing it
+## Installing it for everyone
 
-Install the plugin for everyone through managed settings, so users cannot disable it. Put this in `managed-settings.json` (`/etc/claude-code/` on Linux and WSL, `/Library/Application Support/ClaudeCode/` on macOS, `C:\Program Files\ClaudeCode\` on Windows), or deliver it through MDM or server-managed settings:
+To install the plugin for every user, put this in `managed-settings.json` (`/etc/claude-code/` on Linux and WSL, `/Library/Application Support/ClaudeCode/` on macOS, `C:\Program Files\ClaudeCode\` on Windows), or deliver it through MDM or server-managed settings:
 
 ```json
 {
@@ -92,7 +94,7 @@ Install the plugin for everyone through managed settings, so users cannot disabl
 }
 ```
 
-`strictKnownMarketplaces` is an allowlist of marketplace sources and is honoured only from managed settings; `enabledPlugins` set to `true` there cannot be switched off by a user. The allowlist does not register anything, which is why `extraKnownMarketplaces` is set too. The `skills-dir` entry keeps skills-directory plugins loading; drop it to stop them.
+`strictKnownMarketplaces` is an allowlist of marketplace sources and is honoured only from managed settings. The allowlist does not register anything, which is why `extraKnownMarketplaces` is set too. The `skills-dir` entry keeps skills-directory plugins loading; drop it to stop them.
 
 ## Known gaps
 
@@ -111,6 +113,12 @@ PII filter:
 - Its parsing is separate from the secret filter's.
 
 Containerisation: the signals are heuristics. A host with a container-like `/proc/1/cgroup`, or an `overlay` root, passes; so does anyone who sets `ENTERPRISE_CONTROLS_ALLOW_HOST=1`.
+
+Also:
+
+- `IS_SANDBOX=1`, or any other container signal, can also be present or set on a host.
+- The agent-hub action log keeps the full hook payload, tool output included, in its local spool until the shipper takes it, and ships `tool_input` scrubbed for secrets but not for PII.
+- The secret patterns and the scripts also exist in cft-workspace (for Codex) and in `@hmcts-cft/agent-hub`, with no automatic check that the copies stay in step.
 
 ## Tests
 

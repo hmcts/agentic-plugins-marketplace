@@ -167,15 +167,16 @@ run notice "$IN" '{"hook_event_name":"SessionStart","session_id":"n1"}'
 run notice "$HOST" '{"session_id":"n1"}' ENTERPRISE_CONTROLS_ALLOW_HOST=1
 [ "$?" = 0 ] && [ ! -s "$T/out" ] && ok "the notice is silent with the opt-out" || no "notice printed with the opt-out"
 
-# Missing jq warns and allows.
+# Without jq the detection still runs, uncached.
 mkdir "$T/bin"
-ln -s "$(command -v bash)" "$T/bin/bash"
-printf '%s' "$(call_json s-nojq)" | PATH="$T/bin" ENTERPRISE_CONTROLS_TEST_ROOT="$HOST" "$T/bin/bash" "$GUARD" check >"$T/out" 2>"$T/err"
+for tool in bash awk cat grep id; do ln -s "$(command -v $tool)" "$T/bin/$tool"; done
+printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u ENTERPRISE_CONTROLS_ALLOW_HOST PATH="$T/bin" TMPDIR="$T/tmp" ENTERPRISE_CONTROLS_TEST_ROOT="$HOST" bash "$GUARD" check >"$T/out" 2>"$T/err"
 s=$?
-[ "$s" = 0 ] && [ ! -s "$T/out" ] && [ "$(wc -l <"$T/err" | tr -d ' ')" = 1 ] && grep -q jq "$T/err" \
-    && ok "check allows with a one-line warning when jq is missing" || no "jq missing: exit $s, stderr $(cat "$T/err")"
-printf '%s' '{}' | PATH="$T/bin" ENTERPRISE_CONTROLS_TEST_ROOT="$HOST" "$T/bin/bash" "$GUARD" notice >"$T/out" 2>"$T/err"
-[ "$?" = 0 ] && [ ! -s "$T/out" ] && ok "notice is silent when jq is missing" || no "notice with jq missing printed output"
+[ "$s" = 2 ] && ok "check denies on a host when jq is missing" || no "jq missing on a host: exit $s"
+printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u ENTERPRISE_CONTROLS_ALLOW_HOST PATH="$T/bin" TMPDIR="$T/tmp" ENTERPRISE_CONTROLS_TEST_ROOT="$IN" bash "$GUARD" check >"$T/out" 2>"$T/err"
+[ "$?" = 0 ] && [ ! -s "$T/err" ] && ok "check allows in a container when jq is missing" || no "jq missing in a container"
+printf '%s' '{}' | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u ENTERPRISE_CONTROLS_ALLOW_HOST PATH="$T/bin" TMPDIR="$T/tmp" ENTERPRISE_CONTROLS_TEST_ROOT="$HOST" bash "$GUARD" notice >"$T/out" 2>"$T/err"
+[ "$?" = 0 ] && grep -q systemMessage "$T/out" && ok "notice still prints when jq is missing" || no "notice with jq missing printed nothing"
 
 # Usage.
 run bogus "$HOST" '{}'
