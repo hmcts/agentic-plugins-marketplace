@@ -60,15 +60,12 @@
 # parsing is separate from secret-guard's.
 #
 # Nothing is printed and the exit status is 0 when nothing matched. A missing jq, unreadable
-# pattern file or unparseable input fails open with a one-line warning. ENTERPRISE_CONTROLS_PII_GUARD_DISABLE=1
-# turns the hook off.
+# pattern file or unparseable input fails open with a one-line warning.
 #
 # Bash 3.2 compatible: macOS runs hooks under /bin/bash.
 
 set -u
 set -f
-
-[[ "${ENTERPRISE_CONTROLS_PII_GUARD_DISABLE:-}" == 1 ]] && exit 0
 
 HERE="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
 

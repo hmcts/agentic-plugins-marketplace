@@ -440,11 +440,6 @@ printf '%s' "$(call_json mcp "$(prod_src mcp)" "mail $EMAIL")" | bash "$GUARD" t
 jq -e '.decision == "block" and (.reason | contains("[EMAIL]") and (contains("jane") | not))' <"$T/out" >/dev/null \
     && ok "codex mode reports an object response as compact JSON" || no "codex object response: $(cat "$T/out")"
 
-# Opt-out.
-printf '%s' "$(call_json bash "$(prod_src bash)" "mail $EMAIL")" | ENTERPRISE_CONTROLS_PII_GUARD_DISABLE=1 bash "$GUARD" tool >"$T/out" 2>"$T/err"
-s=$?
-[ "$s" = 0 ] && [ ! -s "$T/out" ] && [ ! -s "$T/err" ] && ok "the disable switch turns the hook off" || no "the disable switch printed output"
-
 # Bad input and usage.
 printf 'not json' | bash "$GUARD" tool >"$T/out" 2>"$T/err"
 s=$?

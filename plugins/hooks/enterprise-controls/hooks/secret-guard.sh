@@ -33,15 +33,13 @@
 #
 # Both clients block on exit 2 and show its stderr to the user (prompt) or the model (tool). The
 # matched text is never echoed. A missing jq or pattern list fails open with a one-line warning so
-# a session is never bricked. ENTERPRISE_CONTROLS_SECRET_GUARD_DISABLE=1 turns both hooks off.
+# a session is never bricked.
 #
 # Bash 3.2 compatible: macOS runs hooks under /bin/bash.
 
 # shellcheck disable=SC1091,SC2016,SC2206
 set -u
 set -f
-
-[[ "${ENTERPRISE_CONTROLS_SECRET_GUARD_DISABLE:-}" == 1 ]] && exit 0
 
 HERE="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
 

@@ -7,7 +7,6 @@
 # A hook never installs anything: when @hmcts-cft/agent-hub is not on PATH there is no logging and the
 # exit status is 0. Install it with:
 #   npm install -g --@hmcts-cft:registry=https://pkgs.dev.azure.com/hmcts/Artifacts/_packaging/hmcts-lib/npm/registry/ @hmcts-cft/agent-hub
-# ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE=1 turns the hook off.
 #
 # Bash 3.2 compatible: macOS runs hooks under /bin/bash.
 
@@ -19,7 +18,7 @@ case "${1:-}" in
 esac
 
 # Drain stdin on an early exit so the writer is not killed by SIGPIPE.
-if [[ "${ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE:-}" == 1 ]] || ! command -v agent-hub >/dev/null 2>&1; then
+if ! command -v agent-hub >/dev/null 2>&1; then
     cat >/dev/null
     exit 0
 fi

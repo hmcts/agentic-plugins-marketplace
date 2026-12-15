@@ -2,7 +2,7 @@
 
 HMCTS policy controls for AI coding agents, as Claude Code hooks that work in any repository: container-only sessions, a secret filter, a PII filter and agent-hub action logging.
 
-These are best-effort guards against accidents, not against deliberate evasion. Each control has an off switch that any user can set (see Configuration).
+These are best-effort guards against accidents, not against deliberate evasion. To opt out, do not enable the plugin.
 
 ## Controls
 
@@ -51,13 +51,7 @@ Codex is not covered: these are Claude Code hooks only.
 
 | Variable | Effect |
 |----------|--------|
-| `ENTERPRISE_CONTROLS_ALLOW_HOST=1` | Allow sessions outside a container. |
-| `ENTERPRISE_CONTROLS_SECRET_GUARD_DISABLE=1` | Turn the secret filter off. |
-| `ENTERPRISE_CONTROLS_PII_GUARD_DISABLE=1` | Turn the PII filter off. |
 | `ENTERPRISE_CONTROLS_PII_PROD_TTL` | Seconds a session stays in redact-everything mode after clear production access. Default 7200; 0 turns the sticky mode off. Flag files live in `${TMPDIR:-/tmp}/enterprise-controls-pii-<uid>/`. |
-| `ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE=1` | Turn action logging off. |
-
-`ENTERPRISE_CONTROLS_TEST_ROOT` redirects the container probes into a fake root and exists for the tests only.
 
 ## Usage example
 
@@ -111,7 +105,7 @@ PII filter:
 - In sticky mode new untracked files are redacted too, deliberately, so output written to a file and read back is covered.
 - Its parsing is separate from the secret filter's.
 
-Containerisation: the signals are heuristics. A host with a container-like `/proc/1/cgroup` passes; so does anyone who sets `ENTERPRISE_CONTROLS_ALLOW_HOST=1`.
+Containerisation: the signals are heuristics. A host with a container-like `/proc/1/cgroup` passes.
 
 Also:
 

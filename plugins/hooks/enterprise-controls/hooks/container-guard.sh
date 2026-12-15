@@ -12,8 +12,8 @@
 # image, which runs in a microVM). macOS has no /proc, so only the file and environment signals apply
 # there.
 #
-# The detection runs on every call and needs no jq. ENTERPRISE_CONTROLS_ALLOW_HOST=1 turns the guard
-# off. ENTERPRISE_CONTROLS_TEST_ROOT is for the tests: it prefixes every probed file path.
+# The detection runs on every call and needs no jq. PFX prefixes every probed file path; it is empty
+# here and the tests run a copy with it pointed at a fake root.
 #
 # Bash 3.2 compatible: macOS runs hooks under /bin/bash.
 
@@ -25,9 +25,7 @@ case "$MODE" in
     *) printf 'usage: container-guard.sh check|notice  (hook JSON on stdin)\n' >&2; exit 64 ;;
 esac
 
-[[ "${ENTERPRISE_CONTROLS_ALLOW_HOST:-}" == 1 ]] && exit 0
-
-PFX="${ENTERPRISE_CONTROLS_TEST_ROOT:-}"
+PFX=""
 
 in_container() {
     [[ "${CODESPACES:-}" == true || "${REMOTE_CONTAINERS:-}" == true ]] && return 0
@@ -37,7 +35,7 @@ in_container() {
     grep -Eq 'docker|containerd|kubepods|lxc|podman' "$PFX/proc/1/cgroup" 2>/dev/null
 }
 
-REASON="this session is not running inside a container, so tool calls are refused. Run Claude Code in a devcontainer or a Docker sandbox, or set ENTERPRISE_CONTROLS_ALLOW_HOST=1 to opt out."
+REASON="this session is not running inside a container, so tool calls are refused. Run Claude Code in a devcontainer, a Docker sandbox or a pod."
 
 cat >/dev/null
 

@@ -857,12 +857,6 @@ expect 0 "an empty tool input passes" '{"tool_name":"Bash","tool_input":{}}' too
 expect 0 "malformed tool JSON fails open" 'not json' tool
 expect 64 "an unknown subcommand is a usage error" '{}' bogus
 
-# Disable switch.
-printf '%s' "$(prompt_json "token $SECRET")" | ENTERPRISE_CONTROLS_SECRET_GUARD_DISABLE=1 bash "$GUARD" prompt 2>/dev/null
-[ $? = 0 ] && ok "the disable switch lets a secret prompt through" || no "the disable switch did not disable the prompt hook"
-printf '%s' "$(bash_json "gh auth token")" | ENTERPRISE_CONTROLS_SECRET_GUARD_DISABLE=1 bash "$GUARD" tool 2>/dev/null
-[ $? = 0 ] && ok "the disable switch lets a denied command through" || no "the disable switch did not disable the tool hook"
-
 # Fail open: no jq on PATH.
 mkdir "$T/bin"
 ln -s "$(command -v bash)" "$T/bin/bash"

@@ -3,7 +3,7 @@
 #
 #   bash tests/container-guard.test.sh
 #
-# Every probed file path is redirected into a fake root with ENTERPRISE_CONTROLS_TEST_ROOT, and the
+# Every probed file path is redirected into a fake root by running a copy of the hook with PFX set, and the
 # container environment variables are cleared, so the result does not depend on where the tests run.
 
 # ok and no always succeed, so `test && ok || no` never runs both.
@@ -29,13 +29,18 @@ new_root() {
     printf -v "$1" %s "$T/root$N"
 }
 
+# guard_copy <root>: print the path of a copy of the hook whose probe prefix is the fake root.
+guard_copy() {
+    sed "s|^PFX=.*|PFX='$1'|" "$GUARD" >"$T/guard-$N.sh"
+    printf %s "$T/guard-$N.sh"
+}
+
 # run <mode> <root> <json> [VAR=value ...]: run the hook with a clean container environment.
 run() {
     local mode="$1" root="$2" json="$3"
     shift 3
     printf '%s' "$json" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX \
-        -u ENTERPRISE_CONTROLS_ALLOW_HOST ENTERPRISE_CONTROLS_TEST_ROOT="$root" \
-        ${1+"$@"} bash "$GUARD" "$mode" >"$T/out" 2>"$T/err"
+        ${1+"$@"} bash "$(guard_copy "$root")" "$mode" >"$T/out" 2>"$T/err"
 }
 
 call_json() { jq -nc --arg s "$1" '{hook_event_name:"PreToolUse",session_id:$s,tool_name:"Bash",tool_input:{command:"ls"}}'; }
@@ -86,18 +91,13 @@ for word in docker containerd kubepods lxc podman; do
     allowed "a $word cgroup" "$R"
 done
 
-# The opt-out.
 new_root R
-allowed "ENTERPRISE_CONTROLS_ALLOW_HOST=1 on a host" "$R" ENTERPRISE_CONTROLS_ALLOW_HOST=1
-denied "ENTERPRISE_CONTROLS_ALLOW_HOST=0 on a host" "$R" ENTERPRISE_CONTROLS_ALLOW_HOST=0
-denied "ENTERPRISE_CONTROLS_ALLOW_HOST=true on a host" "$R" ENTERPRISE_CONTROLS_ALLOW_HOST=true
-
 # The deny shape: exit 2, the reason on stderr, nothing on stdout, and the way forward named.
 run check "$R" "$(call_json s-shape)"
 s=$?
 [ "$s" = 2 ] && [ ! -s "$T/out" ] && ok "a deny exits 2 with nothing on stdout" || no "deny shape: exit $s, stdout $(cat "$T/out")"
 [ "$(wc -l <"$T/err" | tr -d ' ')" = 1 ] && ok "a deny is one line on stderr" || no "deny stderr is not one line"
-for want in "not running inside a container" "devcontainer" "Docker sandbox" "ENTERPRISE_CONTROLS_ALLOW_HOST=1"; do
+for want in "not running inside a container" "devcontainer" "Docker sandbox" "a pod"; do
     grep -qF "$want" "$T/err" && ok "the deny reason mentions: $want" || no "the deny reason lacks: $want"
 done
 
@@ -113,22 +113,20 @@ run check "$IN" 'not json'
 # SessionStart notice.
 run notice "$HOST" '{"hook_event_name":"SessionStart","session_id":"n1"}'
 s=$?
-[ "$s" = 0 ] && [ "$(wc -l <"$T/out" | tr -d ' ')" = 1 ] && jq -e '.systemMessage | contains("ENTERPRISE_CONTROLS_ALLOW_HOST=1")' <"$T/out" >/dev/null \
+[ "$s" = 0 ] && [ "$(wc -l <"$T/out" | tr -d ' ')" = 1 ] && jq -e '.systemMessage | contains("devcontainer")' <"$T/out" >/dev/null \
     && ok "the notice is one systemMessage line outside a container" || no "notice outside a container: exit $s, $(cat "$T/out")"
 run notice "$IN" '{"hook_event_name":"SessionStart","session_id":"n1"}'
 [ "$?" = 0 ] && [ ! -s "$T/out" ] && ok "the notice is silent inside a container" || no "notice printed inside a container"
-run notice "$HOST" '{"session_id":"n1"}' ENTERPRISE_CONTROLS_ALLOW_HOST=1
-[ "$?" = 0 ] && [ ! -s "$T/out" ] && ok "the notice is silent with the opt-out" || no "notice printed with the opt-out"
 
 # The guard needs no jq.
 mkdir "$T/bin"
 for tool in bash awk cat grep id; do ln -s "$(command -v $tool)" "$T/bin/$tool"; done
-printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u ENTERPRISE_CONTROLS_ALLOW_HOST PATH="$T/bin" ENTERPRISE_CONTROLS_TEST_ROOT="$HOST" bash "$GUARD" check >"$T/out" 2>"$T/err"
+printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX PATH="$T/bin" bash "$(guard_copy "$HOST")" check >"$T/out" 2>"$T/err"
 s=$?
 [ "$s" = 2 ] && ok "check denies on a host when jq is missing" || no "jq missing on a host: exit $s"
-printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u ENTERPRISE_CONTROLS_ALLOW_HOST PATH="$T/bin" ENTERPRISE_CONTROLS_TEST_ROOT="$IN" bash "$GUARD" check >"$T/out" 2>"$T/err"
+printf '%s' "$(call_json s-nojq)" | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX PATH="$T/bin" bash "$(guard_copy "$IN")" check >"$T/out" 2>"$T/err"
 [ "$?" = 0 ] && [ ! -s "$T/err" ] && ok "check allows in a container when jq is missing" || no "jq missing in a container"
-printf '%s' '{}' | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX -u ENTERPRISE_CONTROLS_ALLOW_HOST PATH="$T/bin" ENTERPRISE_CONTROLS_TEST_ROOT="$HOST" bash "$GUARD" notice >"$T/out" 2>"$T/err"
+printf '%s' '{}' | env -u CODESPACES -u REMOTE_CONTAINERS -u KUBERNETES_SERVICE_HOST -u IS_SANDBOX PATH="$T/bin" bash "$(guard_copy "$HOST")" notice >"$T/out" 2>"$T/err"
 [ "$?" = 0 ] && grep -q systemMessage "$T/out" && ok "notice still prints when jq is missing" || no "notice with jq missing printed nothing"
 
 # Usage.
