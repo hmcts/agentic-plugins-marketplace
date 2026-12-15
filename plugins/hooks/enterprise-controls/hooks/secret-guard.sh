@@ -192,7 +192,7 @@ env_tool_check() {
 
 # Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
 check_search_root() {
-    path_rule "$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
+    path_rule "^$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
     # A .claude directory holding env files at any depth, apart from under worktrees/, is a credential directory.
     if [[ "$TARGET" =~ (^|/)\.claude/?$ ]]; then
         local dir="${TARGET%/}" f
@@ -1121,7 +1121,7 @@ guard_tool() {
     [ "$name" = Monitor ] && name=Bash
     TARGET="${rest#*$'\n'}"
     TARGET="${TARGET%$'\n_'}"
-    [[ -n "$TARGET$GLOB" ]] || exit 0
+    [[ -n "$TARGET$GLOB" || "$name" = Grep ]] || exit 0
     SEARCH_DIR="$CWD"
     SEARCH_ENTERED=0
 

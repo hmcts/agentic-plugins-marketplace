@@ -11,7 +11,7 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | Containerisation | Refuses every tool call unless the session runs inside a container, and tells the person why when the session starts. | `SessionStart`, `PreToolUse` (all tools) |
 | Secret filter | Refuses a prompt that contains a secret-shaped string, and tool calls that read credential files, print credentials or search credential directories. Using a credential is allowed; printing it is not. | `UserPromptSubmit`, `PreToolUse` (`Bash\|Read\|Grep\|Monitor`) |
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
-| Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. | `PostToolUse`, `PostToolUseFailure` (async, timeout 30) |
+| Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. Records go to agent-hub in AAT (`https://agent-hub.aat.platform.hmcts.net`) unless `AGENT_HUB_URL` is set. | `PostToolUse`, `PostToolUseFailure` (async, timeout 30) |
 
 The secret and PII filters are ported with unchanged behaviour.
 
@@ -112,6 +112,7 @@ Also:
 - `IS_SANDBOX=1`, or any other container signal, can also be present or set on a host.
 - toolbox and distrobox create `/run/.containerenv` but share the host's home directory, so they count as containers.
 - The action log sends `input` scrubbed for secrets but not for PII, and never the tool output. A send the hub does not take is queued, as the scrubbed record only, in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/outbox.jsonl` (newest 500) and retried after the next successful send.
+- The secret patterns catch known token and key shapes, not generic `NAME=value` secrets such as `DB_PASSWORD=...`, so those can appear in the action log's `input`.
 - `repo` is the lowercased name of the git repository containing the working directory, and is empty outside one or without `git`.
 
 ## Tests

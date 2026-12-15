@@ -197,6 +197,23 @@ HOME="$T/gh" expect 2 "blocks Grep with a glob and no path from \$HOME" "$(grep_
 HOME="$T/gh" expect 2 "blocks Grep with a glob and no path from ~/.ssh" "$(grep_glob_cwd_json 'id_*' "$T/gh/.ssh")" tool
 HOME="$T/gh" expect 0 "allows Grep with a glob and no path from an ordinary directory" "$(grep_glob_cwd_json '*.json' "$T/gh/proj")" tool
 
+# A Grep with neither path nor glob searches the session cwd as well.
+grep_pattern_cwd_json() { jq -nc --arg d "$1" '{hook_event_name:"PreToolUse",tool_name:"Grep",cwd:$d,tool_input:{pattern:"foo"}}'; }
+HOME="$T/gh" expect 2 "blocks a pathless Grep from \$HOME" "$(grep_pattern_cwd_json "$T/gh")" tool
+HOME="$T/gh" expect 2 "blocks a pathless Grep from ~/.ssh" "$(grep_pattern_cwd_json "$T/gh/.ssh")" tool
+HOME="$T/gh" expect 0 "allows a pathless Grep from an ordinary directory" "$(grep_pattern_cwd_json "$T/gh/proj")" tool
+
+# Only a home directory, or a credential directory under one, is a search root to refuse.
+grep_path_cwd_json() { jq -nc --arg p "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Grep",cwd:$d,tool_input:{pattern:"x",path:$p}}'; }
+HOME="$T/gh" expect 0 "allows Grep with a glob from /srv/root" "$(grep_glob_cwd_json '*.ts' /srv/root)" tool
+HOME="$T/gh" expect 0 "allows Grep over src/root from /repo" "$(grep_path_cwd_json 'src/root' /repo)" tool
+HOME="$T/gh" expect 0 "allows Grep over /data/home/bob" "$(grep_json /data/home/bob)" tool
+HOME="$T/gh" expect 2 "blocks Grep over /root" "$(grep_json /root)" tool
+HOME="$T/gh" expect 2 "blocks Grep over /home/bob" "$(grep_json /home/bob)" tool
+HOME="$T/gh" expect 2 "blocks Grep over ~" "$(grep_json '~')" tool
+HOME="$T/gh" expect 2 "blocks Grep over a bare \$HOME" "$(grep_json '$HOME')" tool
+HOME="$T/gh" expect 2 "blocks Grep over ~/.ssh again" "$(grep_json '~/.ssh')" tool
+
 # .env files: git-tracked and example files are not local secret stores.
 R="$T/repo"
 mkdir -p "$R/app"
