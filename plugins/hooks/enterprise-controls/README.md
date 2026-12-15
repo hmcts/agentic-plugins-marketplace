@@ -13,7 +13,15 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
 | Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. Records go to agent-hub in AAT (`https://agent-hub.aat.platform.hmcts.net`) unless `AGENT_HUB_URL` is set. | `PostToolUse`, `PostToolUseFailure` (async, timeout 30) |
 
-The secret and PII filters are ported with unchanged behaviour.
+The PII filter is ported unchanged. The secret filter differs from the filter it was ported from:
+
+- it also checks Monitor commands;
+- a Grep with no path is checked against the session's working directory;
+- the credential-directory match is anchored;
+- `.claude` env files at any depth are protected, except a tracked file read directly inside `.claude/worktrees/`;
+- a search of a `.claude` directory is refused only when env files exist beneath it.
+
+The action log redacts PII-shaped values (the PII filter's patterns, applied always, not only for production) from the summary and input it sends.
 
 A `PreToolUse` or `UserPromptSubmit` hook blocks by exiting 2 with the reason on stderr; the plugin uses that form throughout. The PII filter replaces the tool output through `updatedToolOutput`.
 
@@ -111,7 +119,8 @@ Also:
 
 - `IS_SANDBOX=1`, or any other container signal, can also be present or set on a host.
 - toolbox and distrobox create `/run/.containerenv` but share the host's home directory, so they count as containers.
-- The action log sends `input` scrubbed for secrets but not for PII, and never the tool output. A send the hub does not take is queued, as the scrubbed record only, in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/outbox.jsonl` (newest 500) and retried after the next successful send.
+- The action log sends `input` scrubbed for secrets and redacted for PII, and never the tool output. A send the hub does not take is queued, as the scrubbed record only, in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/outbox.jsonl` (newest 500) and retried after the next successful send.
+- When a tool call fails, for example a Bash command exits non-zero, Claude Code passes its output as the error of `PostToolUseFailure`. Hooks cannot rewrite that, so output from a failed command is not redacted.
 - The secret patterns catch known token and key shapes, not generic `NAME=value` secrets such as `DB_PASSWORD=...`, so those can appear in the action log's `input`.
 - `repo` is the lowercased name of the git repository containing the working directory, and is empty outside one or without `git`.
 

@@ -644,7 +644,7 @@ allows_bash 'V=$(gh auth token); kubectl create secret generic s --from-literal=
 
 allows_bash 'grep -rn foo docs/'
 
-# A search rooted at a .claude directory is refused only when env files sit beneath it, outside worktrees/.
+# A search rooted at a .claude directory is refused only when env files sit beneath it, worktrees included.
 mkdir -p "$T/cl/.claude/skills"
 printf '{}\n' >"$T/cl/.claude/settings.json"
 bash_cwd_json() { jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'; }
@@ -664,9 +664,11 @@ printf 'A=1\n' >"$T/cl/.claude/sub/y.env"
 expect 2 "blocks Grep over a .claude holding sub/y.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
 rm "$T/cl/.claude/sub/y.env"
 printf 'A=1\n' >"$T/cl/.claude/worktrees/wt/.env"
-expect 0 "allows Grep over a .claude whose only env file is under worktrees" "$(grep_cwd_json ".claude" "$T/cl")" tool
+expect 2 "blocks grep -rn over a .claude whose only env file is under worktrees" "$(bash_cwd_json 'grep -rn T .claude' "$T/cl")" tool
 rm "$T/cl/.claude/worktrees/wt/.env"
 allows_bash 'rg TOKEN .claude/skills'
+expect 2 "blocks grep -rn over \$CLAUDE_PROJECT_DIR/.claude" "$(bash_cwd_json 'grep -rn T $CLAUDE_PROJECT_DIR/.claude' "$T/cl")" tool
+expect 2 "blocks grep -rn over \"\$PWD/.claude\"" "$(bash_cwd_json 'grep -rn T "$PWD/.claude"' "$T/cl")" tool
 
 # The ~ and $HOME forms of a .claude search root are expanded against HOME, and a symlinked .claude is followed.
 mkdir -p "$T/h/proj/.claude" "$T/h/real/.claude"

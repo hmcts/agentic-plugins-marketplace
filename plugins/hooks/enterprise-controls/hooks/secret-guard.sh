@@ -193,7 +193,7 @@ env_tool_check() {
 # Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
 check_search_root() {
     path_rule "^$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
-    # A .claude directory holding env files at any depth, apart from under worktrees/, is a credential directory.
+    # A .claude directory holding env files at any depth, worktrees included, is a credential directory.
     if [[ "$TARGET" =~ (^|/)\.claude/?$ ]]; then
         local dir="${TARGET%/}" f
         case "$dir" in
@@ -201,7 +201,8 @@ check_search_root() {
             '$HOME' | '$HOME/'*) dir="${HOME:-}${dir:5}" ;;
             '${HOME}' | '${HOME}/'*) dir="${HOME:-}${dir:7}" ;;
         esac
-        f="$(find "$dir/" -maxdepth 4 -path "$dir/worktrees" -prune -o -name '*.env' -print -quit 2>/dev/null)"
+        case "$dir" in *'$'*) block "a .claude directory named through a variable cannot be checked for credential files and was not read. $SAFE_ELSEWHERE." ;; esac
+        f="$(find -H "$dir" -maxdepth 4 -name '*.env' -print -quit 2>/dev/null)"
         [ -z "$f" ] || block "a .claude directory that holds .env files is a credential store and was not read. $SAFE_ELSEWHERE."
     fi
 }

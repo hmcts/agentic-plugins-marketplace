@@ -91,7 +91,7 @@ def clip16($n):
 # build_record: the action as one line of JSON, or nothing when the session id is unusable.
 build_record() {
     local rec summary itext sl=0 il=0
-    rec=$(printf '%s' "$payload" | jq -c --arg event "$EVENT" --arg now "$iso" --arg uniq "$now-$$-$RANDOM" "$JQ_DEFS"'
+    rec=$(printf '%s' "$payload" | jq -c --arg event "$EVENT" --arg now "$iso" --arg uniq "$now-$$-$RANDOM" "$(cat "$HERE/support/pii-patterns.jq")$JQ_DEFS"'
         def s: if type == "string" then . else "" end;
         def first_short: [.[] | select(type == "string" and length > 0 and length <= 200)][0] // "";
         def summarise($tool; $in):
@@ -115,8 +115,8 @@ build_record() {
             tool_use_id: (if ($tid | length) <= 200 and ($tid | test("^[A-Za-z0-9:_-]+$")) then $tid
                           else "spool-" + ($tool | gsub("[^A-Za-z0-9:_-]"; "_") | .[0:100]) + "-" + $uniq end),
             tool_name: $tool,
-            summary: (summarise($tool; $in) | sendable),
-            input: ((.tool_input // {}) | walk(if type == "string" then sendable
+            summary: (summarise($tool; $in) | redact_tree | sendable),
+            input: ((.tool_input // {}) | redact_tree | walk(if type == "string" then sendable
                                                elif type == "object" then with_entries(.key |= sendable)
                                                else . end)),
             is_error: ($ev == "PostToolUseFailure" or $resp.is_error == true or $resp.interrupted == true),
@@ -146,22 +146,27 @@ build_record() {
 
 esc() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 
+# clean <value>: fails when the value holds a control character, which would break out of its curl config line.
+clean() { case "$1" in *[[:cntrl:]]*) return 1 ;; esac; }
+
 # make_cfg: the request headers as a curl config file, so no credential is on a command line.
 make_cfg() {
     CFG="$D/cfg.$$"
     local auth
     if [ "$pod" = 1 ]; then
+        clean "$AGENT_HUB_LAUNCH_TOKEN" || return 1
         auth="Authorization: Bearer $AGENT_HUB_LAUNCH_TOKEN"
     elif [ -n "${AGENT_HUB_DEV_USER:-}" ]; then
+        clean "$AGENT_HUB_DEV_USER" || return 1
         auth="X-Dev-User: $AGENT_HUB_DEV_USER"
     else
-        BEARER=$(az account get-access-token --scope "$SCOPE" --query accessToken -o tsv 2>/dev/null) && [ -n "$BEARER" ] || return 1
+        BEARER=$(az account get-access-token --scope "$SCOPE" --query accessToken -o tsv 2>/dev/null) && [ -n "$BEARER" ] && clean "$BEARER" || return 1
         auth="Authorization: Bearer $BEARER"
     fi
     {
         printf 'header = "Content-Type: application/json"\n'
         printf 'header = "%s"\n' "$(esc "$auth")"
-        if [ -n "${AGENT_HUB_CONVERSATION_ID:-}" ]; then
+        if [ -n "${AGENT_HUB_CONVERSATION_ID:-}" ] && clean "$AGENT_HUB_CONVERSATION_ID"; then
             printf 'header = "X-Agent-Hub-Conversation: %s"\n' "$(esc "$AGENT_HUB_CONVERSATION_ID")"
         fi
     } >"$CFG"

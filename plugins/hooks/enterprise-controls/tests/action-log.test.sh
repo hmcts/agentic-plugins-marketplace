@@ -73,7 +73,7 @@ n=$((n + 1))
 echo "$n" >"$LOG/azn"
 echo "$*" >"$LOG/az.$n.argv"
 [ -n "${FAKE_AZ_FAIL:-}" ] && exit 1
-printf 'az-token-%s\n' "$n"
+printf '%s\n' "${FAKE_AZ_TOKEN:-az-token-$n}"
 FAKE
 chmod +x "$FAKE/curl" "$FAKE/az"
 export LOG
@@ -595,6 +595,33 @@ while [ $i -lt 20 ]; do
     i=$((i + 1))
 done
 eq "20 parallel queue-only runs beside repeated flushes lose no record" 0 "$missing"
+
+# PII in what is sent
+reset
+send "$(pl Bash '{"command":"mail jane.doe@gmail.com 07700 900123 AB123456C"}')"
+is "an email, a phone number and a NINO in a Bash command are redacted" '.actions[0] | .summary == "mail [EMAIL] [PHONE] [NINO]" and .input.command == "mail [EMAIL] [PHONE] [NINO]"'
+reset
+send "$(pl Write "$(jq -nc --arg c "address: 10 High Street, SW1A 1AA $(rep x 5000)" '{file_path:"/a/b.txt",content:$c}')")"
+is "a postcode in a Write is redacted" '.actions[0].input | tojson | contains("[POSTCODE]") and (contains("SW1A") | not)'
+is "the redacted record still meets the limits" '.actions[0] | ((.input | tojson | utf8bytelength) <= 4096) and (.summary | length <= 500)'
+
+# Control characters in header values
+reset
+AGENT_HUB_DEV_USER=$'dev@example.com\nX-Evil: 1' send "$BASH_PL"
+eq "a dev user with a newline is not sent and the record is queued" "0|1" "$(calls)|$(lines "$OUTBOX")"
+reset
+AGENT_HUB_DEV_USER=$'dev@example.com\t' send "$BASH_PL"
+eq "a dev user with a tab is not sent" 0 "$(calls)"
+reset
+AGENT_HUB_LAUNCH_TOKEN=$'tok\rX' AGENT_HUB_VIRTUAL_AGENT_ID=va-1 send "$BASH_PL"
+eq "a launch token with a CR is not sent and the record is queued" "0|1" "$(calls)|$(lines "$OUTBOX")"
+reset
+AGENT_HUB_CONVERSATION_ID=$'abc\nX-Evil: 1' send "$BASH_PL"
+eq "a conversation id with a newline is dropped but the record is sent" 1 "$(calls)"
+grep -q 'X-Agent-Hub-Conversation\|X-Evil' "$LOG/curl.1.cfg" && no "the bad conversation header was sent" || ok "only the conversation header is dropped"
+reset
+(unset AGENT_HUB_DEV_USER; printf '%s' "$BASH_PL" | PATH="$FAKE:$PATH" FAKE_AZ_TOKEN=$'tok\nX' bash "$HOOK" PostToolUse >/dev/null 2>&1)
+eq "an az token with a newline is not sent and the record is queued" "0|1" "$(calls)|$(lines "$OUTBOX")"
 
 # Usage
 reset
