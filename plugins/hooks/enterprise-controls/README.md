@@ -13,6 +13,8 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
 | Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. | `PostToolUse`, `PostToolUseFailure` (async, timeout 30) |
 
+The secret and PII filters are ported with unchanged behaviour.
+
 A `PreToolUse` or `UserPromptSubmit` hook blocks by exiting 2 with the reason on stderr; the plugin uses that form throughout. The PII filter replaces the tool output through `updatedToolOutput`.
 
 ### Containerisation
@@ -33,7 +35,7 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 ## Prerequisites
 
 - `bash` (3.2 or later, so the macOS system bash works) and `git`
-- `jq` is required. Without it the secret filter and the PII filter let everything through, because they cannot parse the hook input, and the action log ships nothing. The container guard does not need it.
+- `jq` 1.6 or later is required. Without it the secret filter and the PII filter let everything through, because they cannot parse the hook input, and the action log ships nothing. The container guard does not need it.
 - `curl` for the action log, and one way to authenticate to agent-hub: the Azure CLI (`az`) signed in, or, in a virtual-agent pod, `AGENT_HUB_LAUNCH_TOKEN` with `AGENT_HUB_VIRTUAL_AGENT_ID`, or, against a development hub, `AGENT_HUB_DEV_USER`. Without them the action log does nothing and the hook exits 0.
 
 ## Installation
@@ -49,6 +51,7 @@ macOS has no `/proc`, so only the file and environment checks apply there. The d
 |----------|--------|
 | `AGENT_HUB_URL` | The hub to ship actions to. Default `https://agent-hub.aat.platform.hmcts.net`. |
 | `AGENT_HUB_SCOPE` | The scope of the Azure token. Default `api://dtsse-agent-hub/.default`. |
+| `AGENT_HUB_CONVERSATION_ID` | When set, sent with each action as the `X-Agent-Hub-Conversation` header. |
 
 ## Usage example
 

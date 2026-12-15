@@ -30,7 +30,6 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 URL="${AGENT_HUB_URL:-https://agent-hub.aat.platform.hmcts.net}"
 while [ "${URL%/}" != "$URL" ]; do URL="${URL%/}"; done
 SCOPE="${AGENT_HUB_SCOPE:-api://dtsse-agent-hub/.default}"
-TOKFILE=
 OUTBOX_MAX=500
 BATCH_MAX=20
 BATCH_BYTES=250000
@@ -147,28 +146,6 @@ build_record() {
 
 esc() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 
-# bearer: an Azure access token for the hub, cached with its expiry until five minutes before it. The cache
-# file is named for the hub and scope, so a changed AGENT_HUB_URL or AGENT_HUB_SCOPE never reuses a token.
-bearer() {
-    local exp="" tok="" out eo
-    TOKFILE="$D/token-$(printf '%s %s' "$URL" "$SCOPE" | cksum | cut -d' ' -f1)"
-    if [ -f "$TOKFILE" ] && [ ! -L "$TOKFILE" ] && [ -O "$TOKFILE" ]; then
-        { read -r exp; read -r tok; } <"$TOKFILE"
-        case "$exp" in '' | *[!0-9]*) tok="" ;; esac
-        if [ -n "$tok" ] && [ "$exp" -gt $((now + 300)) ]; then BEARER="$tok"; return 0; fi
-    fi
-    out=$(az account get-access-token --scope "$SCOPE" -o json 2>/dev/null) || return 1
-    tok=$(printf '%s' "$out" | jq -r '.accessToken // empty') || return 1
-    [ -n "$tok" ] || return 1
-    exp=$(printf '%s' "$out" | jq -r '(.expires_on | tonumber?) // empty' 2>/dev/null)
-    if [ -z "$exp" ]; then
-        eo=$(printf '%s' "$out" | jq -r '.expiresOn // empty')
-        exp=$(date -d "$eo" +%s 2>/dev/null || date -j -f '%Y-%m-%d %H:%M:%S' "${eo%.*}" +%s 2>/dev/null) || exp=$((now + 1800))
-    fi
-    printf '%s\n%s\n' "$exp" "$tok" >"$TOKFILE.$$" && mv "$TOKFILE.$$" "$TOKFILE"
-    BEARER="$tok"
-}
-
 # make_cfg: the request headers as a curl config file, so no credential is on a command line.
 make_cfg() {
     CFG="$D/cfg.$$"
@@ -178,7 +155,7 @@ make_cfg() {
     elif [ -n "${AGENT_HUB_DEV_USER:-}" ]; then
         auth="X-Dev-User: $AGENT_HUB_DEV_USER"
     else
-        bearer || return 1
+        BEARER=$(az account get-access-token --scope "$SCOPE" --query accessToken -o tsv 2>/dev/null) && [ -n "$BEARER" ] || return 1
         auth="Authorization: Bearer $BEARER"
     fi
     {
@@ -198,7 +175,6 @@ post() {
     local code markup=0
     code=$(curl -sS --max-time 10 -K "$CFG" --data-binary @- -o "$D/resp.$$" -w '%{http_code}' "$URL/api/agent/actions" <"$1" 2>/dev/null) || true
     [ "$(head -c 200 "$D/resp.$$" 2>/dev/null | tr -d ' \t\r\n' | cut -c1)" = "<" ] && markup=1
-    [ "$code" = 401 ] && [ -n "$TOKFILE" ] && rm -f "$TOKFILE"
     case "$code" in
         2??) V=ok ;;
         404) if [ "$markup" = 1 ]; then V=retry; else V=drop; fi ;;

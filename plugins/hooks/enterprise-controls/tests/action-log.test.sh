@@ -26,7 +26,6 @@ for v in $(env | sed -n 's/^\(AGENT_HUB_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 LOG="$T/log"
 FAKE="$T/fake"
 STATE="$TMPDIR/enterprise-controls-$(id -u)"
-tokfile() { ls "$STATE"/token-* 2>/dev/null | head -n 1; }
 OUTBOX="$STATE/outbox.jsonl"
 mkdir -p "$LOG" "$FAKE"
 
@@ -74,7 +73,7 @@ n=$((n + 1))
 echo "$n" >"$LOG/azn"
 echo "$*" >"$LOG/az.$n.argv"
 [ -n "${FAKE_AZ_FAIL:-}" ] && exit 1
-printf '{"accessToken":"az-token-%s","expires_on":%s}' "$n" "$(($(date +%s) + ${FAKE_AZ_TTL:-3600}))"
+printf 'az-token-%s\n' "$n"
 FAKE
 chmod +x "$FAKE/curl" "$FAKE/az"
 export LOG
@@ -321,35 +320,22 @@ unset AGENT_HUB_DEV_USER
 reset
 send "$BASH_PL"
 grep -q 'Authorization: Bearer az-token-1' "$LOG/curl.1.cfg" && ok "the az bearer header" || no "az header: $(cat "$LOG/curl.1.cfg")"
-eq "az is asked for the default scope as JSON" "account get-access-token --scope api://dtsse-agent-hub/.default -o json" "$(cat "$LOG/az.1.argv")"
+eq "az is asked for the default scope and the token alone" "account get-access-token --scope api://dtsse-agent-hub/.default --query accessToken -o tsv" "$(cat "$LOG/az.1.argv")"
 grep -q 'az-token' "$LOG"/curl.*.argv && no "the az token is on a curl command line" || ok "the az token is not in curl's argv"
 grep -q 'sess-1' "$LOG/curl.1.argv" && no "the body is on a curl command line" || ok "the body is not in curl's argv"
 eq "the request body arrives on stdin" "sess-1" "$(jq -r '.actions[0].session_id' "$LOG/curl.1.stdin")"
 eq "the state dir is mode 700" "drwx------" "$(ls -ld "$STATE" | cut -c1-10)"
-eq "the token cache is mode 600" "-rw-------" "$(ls -l "$(tokfile)" | cut -c1-10)"
 eq "the curl config file is mode 600 while curl reads it" "-rw-------" "$(cat "$LOG/curl.1.cfgmode")"
-eq "the cache holds the expiry then the token" "az-token-1" "$(sed -n 2p "$(tokfile)")"
 reset
 AGENT_HUB_SCOPE=api://other/.default send "$BASH_PL"
-eq "AGENT_HUB_SCOPE overrides the scope" "account get-access-token --scope api://other/.default -o json" "$(cat "$LOG/az.1.argv")"
+eq "AGENT_HUB_SCOPE overrides the scope" "account get-access-token --scope api://other/.default --query accessToken -o tsv" "$(cat "$LOG/az.1.argv")"
 
-# Token cache
+# az is asked for a token on every send
 reset
 send "$BASH_PL"
 send "$BASH_PL"
-eq "a cached token is reused: one az call for two sends" 1 "$(azcalls)"
-grep -q 'az-token-1' "$LOG/curl.2.cfg" && ok "the second send used the cached token" || no "second cfg: $(cat "$LOG/curl.2.cfg")"
-printf '%s\n%s\n' "$(($(date +%s) - 10))" az-token-1 >"$(tokfile)"
-send "$BASH_PL"
-eq "an expired token is refreshed" 2 "$(azcalls)"
-grep -q 'az-token-2' "$LOG/curl.3.cfg" && ok "the refreshed token is sent" || no "third cfg: $(cat "$LOG/curl.3.cfg")"
-printf '%s\n%s\n' "$(($(date +%s) + 200))" az-token-2 >"$(tokfile)"
-send "$BASH_PL"
-eq "a token within five minutes of expiry is refreshed" 3 "$(azcalls)"
-reset
-FAKE_AZ_TTL=60 send "$BASH_PL"
-FAKE_AZ_TTL=60 send "$BASH_PL"
-eq "a token that is already inside the margin is never reused" 2 "$(azcalls)"
+eq "az is called once per send" 2 "$(azcalls)"
+grep -q 'az-token-2' "$LOG/curl.2.cfg" && ok "each send uses the token az returned for it" || no "second cfg: $(cat "$LOG/curl.2.cfg")"
 reset
 mkdir -p "$STATE"
 chmod 755 "$STATE"
@@ -609,25 +595,6 @@ while [ $i -lt 20 ]; do
     i=$((i + 1))
 done
 eq "20 parallel queue-only runs beside repeated flushes lose no record" 0 "$missing"
-
-# Token cache key and 401
-unset AGENT_HUB_DEV_USER
-reset
-send "$BASH_PL"
-AGENT_HUB_SCOPE=api://other/.default send "$BASH_PL"
-eq "changing AGENT_HUB_SCOPE fetches a new token" 2 "$(azcalls)"
-AGENT_HUB_URL=http://localhost:3000 send "$BASH_PL"
-eq "changing AGENT_HUB_URL fetches a new token" 3 "$(azcalls)"
-send "$BASH_PL"
-eq "the original hub and scope still use their cached token" 3 "$(azcalls)"
-reset
-send "$BASH_PL"
-FAKE_CODE=401 FAKE_BODY='{"error":"unauthorised"}' send "$BASH_PL"
-eq "a 401 removes the cached token" "" "$(tokfile)"
-rm -f "$STATE/retry-at"
-send "$BASH_PL"
-eq "and the next run fetches a new one" 2 "$(azcalls)"
-export AGENT_HUB_DEV_USER=dev@example.com
 
 # Usage
 reset
