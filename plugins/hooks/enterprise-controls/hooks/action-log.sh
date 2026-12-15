@@ -18,8 +18,11 @@ case "${1:-}" in
     *) printf 'usage: action-log.sh PostToolUse|PostToolUseFailure  (hook JSON on stdin)\n' >&2; exit 64 ;;
 esac
 
-[[ "${ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE:-}" == 1 ]] && exit 0
-command -v agent-hub >/dev/null 2>&1 || exit 0
+# Drain stdin on an early exit so the writer is not killed by SIGPIPE.
+if [[ "${ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE:-}" == 1 ]] || ! command -v agent-hub >/dev/null 2>&1; then
+    cat >/dev/null
+    exit 0
+fi
 
 agent-hub hook "$1" || true
 exit 0

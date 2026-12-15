@@ -140,7 +140,7 @@ env_tracked() {
 # track.
 env_scan() {
     local rest="$1" consumed="" before m0 m1 suffix file dir
-    local claude_re="${LEFT_ENV}\\.claude/[^[:space:]\"'<>]*\\.env$END"
+    local claude_re="${LEFT_ENV}\\.claude/[^[:space:]\"'<>/]*\\.env$END"
     local env_re="${LEFT_ENV}\\.env((\\.[A-Za-z0-9_-]+)*)$END"
     ENV_N=0
     ENV_LEADS=()
@@ -192,8 +192,15 @@ env_tool_check() {
 # Grep over a whole credential directory, or all of $HOME, reads the keys inside it.
 check_search_root() {
     path_rule "$HOME_PFX(/(\\.(ssh|azure|kube|aws|claude|docker)|\\.config(/(gh|f5-cli))?))?/?$" "a credential directory"
-    # A .claude directory holds the .claude/*.env files.
-    path_rule "(^|/)\\.claude/?$" "a .claude directory, which holds env files,"
+    # A .claude directory that directly holds env files is a credential directory.
+    if [[ "$TARGET" =~ (^|/)\.claude/?$ ]]; then
+        local dir="${TARGET%/}" f
+        set +f
+        for f in "$dir"/*.env "$dir"/.*.env "$dir"/.env; do
+            [ -e "$f" ] && block "a .claude directory that holds .env files is a credential store and was not read. $SAFE_ELSEWHERE."
+        done
+        set -f
+    fi
 }
 
 # unquote <word>: set UQ to the word without the quotes a shell would strip from its ends.
@@ -1110,6 +1117,7 @@ guard_tool() {
     name="${rest%%$'\n'*}"; rest="${rest#*$'\n'}"
     CWD="${rest%%$'\n'*}"; rest="${rest#*$'\n'}"
     GLOB="${rest%%$'\n'*}"
+    [ "$name" = Monitor ] && name=Bash
     TARGET="${rest#*$'\n'}"
     [[ -n "$TARGET$GLOB" ]] || exit 0
     SEARCH_DIR="$CWD"
@@ -1138,7 +1146,8 @@ guard_tool() {
             [ -z "$xtrace" ] || [ -z "$SOURCED" ] || block "$MSG_SOURCED_PRINT"
             ;;
         Grep)
-            check_search_root
+            join_dir "$CWD" "$TARGET"
+            search_root_rule "$JOINED"
             TARGET="$GLOB"
             check_paths
             env_tool_check "$GLOB"

@@ -9,7 +9,7 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | Control | What it does | Events |
 |---------|--------------|--------|
 | Containerisation | Refuses every tool call unless the session runs inside a container, and tells the person why when the session starts. | `SessionStart`, `PreToolUse` (all tools) |
-| Secret filter | Refuses a prompt that contains a secret-shaped string, and tool calls that read credential files, print credentials or search credential directories. Using a credential is allowed; printing it is not. | `UserPromptSubmit`, `PreToolUse` (`Bash\|Read\|Grep`) |
+| Secret filter | Refuses a prompt that contains a secret-shaped string, and tool calls that read credential files, print credentials or search credential directories. Using a credential is allowed; printing it is not. | `UserPromptSubmit`, `PreToolUse` (`Bash\|Read\|Grep\|Monitor`) |
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
 | Action logging | Forwards each tool result to the `agent-hub` client so the agent's actions are logged. | `PostToolUse`, `PostToolUseFailure` (async, timeout 5) |
 
@@ -22,13 +22,12 @@ A session counts as containerised when any of these holds:
 - `/.dockerenv` or `/run/.containerenv` exists
 - `KUBERNETES_SERVICE_HOST` is set
 - `/proc/1/cgroup` mentions `docker`, `containerd`, `kubepods`, `lxc` or `podman`
-- `/proc/1/mountinfo` or `/proc/self/mountinfo` shows `/` mounted from `overlay`
 - `CODESPACES=true` or `REMOTE_CONTAINERS=true`
 - `IS_SANDBOX=1`
 
 The microVM Docker sandbox is recognised by `IS_SANDBOX=1`, which its image sets.
 
-macOS has no `/proc`, so only the file and environment checks apply there. The verdict is cached per session in `${TMPDIR:-/tmp}/enterprise-controls-<uid>/`, keyed by `session_id`; with no `session_id` nothing is cached. `jq` is only needed to read `session_id`; without it the detection still runs, uncached.
+macOS has no `/proc`, so only the file and environment checks apply there. The detection runs on every call and needs no `jq`.
 
 ## Prerequisites
 
@@ -112,11 +111,12 @@ PII filter:
 - In sticky mode new untracked files are redacted too, deliberately, so output written to a file and read back is covered.
 - Its parsing is separate from the secret filter's.
 
-Containerisation: the signals are heuristics. A host with a container-like `/proc/1/cgroup`, or an `overlay` root, passes; so does anyone who sets `ENTERPRISE_CONTROLS_ALLOW_HOST=1`.
+Containerisation: the signals are heuristics. A host with a container-like `/proc/1/cgroup` passes; so does anyone who sets `ENTERPRISE_CONTROLS_ALLOW_HOST=1`.
 
 Also:
 
 - `IS_SANDBOX=1`, or any other container signal, can also be present or set on a host.
+- toolbox and distrobox create `/run/.containerenv` but share the host's home directory, so they count as containers.
 - The agent-hub action log keeps the full hook payload, tool output included, in its local spool until the shipper takes it, and ships `tool_input` scrubbed for secrets but not for PII.
 - The secret patterns and the scripts also exist in cft-workspace (for Codex) and in `@hmcts-cft/agent-hub`, with no automatic check that the copies stay in step.
 

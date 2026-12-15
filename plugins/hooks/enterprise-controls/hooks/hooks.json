@@ -23,7 +23,7 @@
         ]
       },
       {
-        "matcher": "Bash|Read|Grep",
+        "matcher": "Bash|Read|Grep|Monitor",
         "hooks": [
           {
             "type": "command",

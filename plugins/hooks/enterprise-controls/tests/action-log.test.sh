@@ -62,6 +62,14 @@ printf '%s' "$PAYLOAD" | ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE=1 PATH="$T/fake:
 s=$?
 [ "$s" = 0 ] && [ ! -e "$T/args" ] && [ ! -s "$T/out" ] && ok "the disable switch skips the client" || no "disable switch: exit $s, args $(cat "$T/args" 2>/dev/null)"
 
+# An early exit drains stdin, so a large payload does not kill the writer with SIGPIPE.
+head -c 2000000 /dev/zero | tr '\0' a | PATH="$T/base" "$T/base/bash" "$HOOK" PostToolUse >/dev/null 2>&1
+st=("${PIPESTATUS[@]}")
+[ "${st[0]}" = 0 ] && [ "${st[1]}" = 0 ] && [ "${st[2]}" = 0 ] && ok "a 2 MB payload with no client leaves the writer at 0" || no "large payload: statuses ${st[*]}"
+head -c 2000000 /dev/zero | tr '\0' a | ENTERPRISE_CONTROLS_ACTION_LOG_DISABLE=1 PATH="$T/fake:$PATH" bash "$HOOK" PostToolUse >/dev/null 2>&1
+st=("${PIPESTATUS[@]}")
+[ "${st[0]}" = 0 ] && [ "${st[1]}" = 0 ] && [ "${st[2]}" = 0 ] && ok "a 2 MB payload with the hook disabled leaves the writer at 0" || no "large payload, disabled: statuses ${st[*]}"
+
 # Usage.
 printf '%s' "$PAYLOAD" | PATH="$T/fake:$PATH" bash "$HOOK" Stop >/dev/null 2>&1
 s=$?

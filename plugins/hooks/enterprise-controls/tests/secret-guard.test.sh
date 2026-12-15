@@ -620,12 +620,37 @@ allows_bash 'V=$(gh auth token); kubectl create secret generic s --from-literal=
 
 allows_bash 'grep -rn foo docs/'
 
-# A search rooted at a .claude directory reads its env files.
-blocks_bash 'grep -r TOKEN .claude'
-blocks_bash 'rg TOKEN .claude/'
-blocks_bash 'cd apps/pcs && grep -rn TOKEN .claude'
-expect 2 "blocks Grep over .claude" "$(grep_json ".claude")" tool
+# A search rooted at a .claude directory is refused only when that directory directly holds env files.
+mkdir -p "$T/cl/.claude/skills"
+printf '{}\n' >"$T/cl/.claude/settings.json"
+bash_cwd_json() { jq -nc --arg c "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}'; }
+grep_cwd_json() { jq -nc --arg p "$1" --arg d "$2" '{hook_event_name:"PreToolUse",tool_name:"Grep",cwd:$d,tool_input:{pattern:"x",path:$p}}'; }
+expect 0 "allows grep -rn over a .claude with no env files" "$(bash_cwd_json 'grep -rn foo .claude' "$T/cl")" tool
+expect 0 "allows Grep over a .claude with no env files" "$(grep_cwd_json ".claude" "$T/cl")" tool
+printf 'A=1\n' >"$T/cl/.claude/x.env"
+expect 2 "blocks grep -rn over a .claude holding x.env" "$(bash_cwd_json 'grep -rn foo .claude' "$T/cl")" tool
+expect 2 "blocks rg over .claude/ holding x.env" "$(bash_cwd_json 'rg TOKEN .claude/' "$T/cl")" tool
+expect 2 "blocks Grep over a .claude holding x.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
+rm "$T/cl/.claude/x.env"
+printf 'A=1\n' >"$T/cl/.claude/.jenkins.env"
+expect 2 "blocks Grep over a .claude holding .jenkins.env" "$(grep_cwd_json ".claude" "$T/cl")" tool
 allows_bash 'rg TOKEN .claude/skills'
+
+# Only a file directly inside .claude is a .claude env file; a worktree's own env file is judged by git.
+W="$T/wt"
+mkdir -p "$W/.claude/worktrees/wt"
+git -C "$W" init -q
+printf 'A=1\n' >"$W/.claude/worktrees/wt/.env"
+git -C "$W" add -f .claude/worktrees/wt/.env
+git -C "$W" -c user.name=t -c user.email=t@t commit -qm init
+expect 0 "allows cat of a tracked file in a .claude worktree" "$(bash_cwd_json 'cat .claude/worktrees/wt/.env' "$W")" tool
+expect 0 "allows Read of a tracked file in a .claude worktree" "$(read_cwd_json ".claude/worktrees/wt/.env" "$W")" tool
+expect 2 "blocks cat .claude/foo.env" "$(bash_cwd_json 'cat .claude/foo.env' "$W")" tool
+
+# Monitor is checked like Bash.
+monitor_json() { jq -nc --arg c "$1" '{hook_event_name:"PreToolUse",tool_name:"Monitor",tool_input:{command:$c}}'; }
+expect 2 "blocks Monitor with gh auth token" "$(monitor_json 'gh auth token')" tool
+expect 0 "allows Monitor with tail -f app.log" "$(monitor_json 'tail -f app.log')" tool
 
 # Backticks next to a .env name are never parsed.
 blocks_bash 'echo `cat .env`'
