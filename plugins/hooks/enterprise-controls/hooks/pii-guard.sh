@@ -16,8 +16,8 @@
 #   production   the prod bastion, a prod kubectl context, Azure subscription or Postgres host, a
 #                hmcts.net or service.gov.uk host without a non-prod marker (aat, demo, ithc,
 #                perftest, preview, staging, stg, sandbox, dev, test, ptl, nonprod, localhost, or an
-#                internal tool host: build.hmcts.net or any *-build.hmcts.net, tools.hmcts.net,
-#                design-system.service.gov.uk or github.com), an az command whose
+#                internal tool host: build.hmcts.net or any *-build.hmcts.net, tools.hmcts.net or
+#                design-system.service.gov.uk), an az command whose
 #                --subscription or -s (or, with none, default subscription in azureProfile.json) is
 #                a prod subscription, or an Azure MCP call that names prod or a subscription that
 #                azureProfile.json shows is prod. A Bash command is judged on its segments that are
@@ -103,7 +103,7 @@ PROD_HOST_RE='(^|[^a-z0-9@.-])([a-z0-9][a-z0-9.-]*\.(hmcts\.net|service\.gov\.uk
 NONPROD_HOST_RE='(^|[.-])(aat|demo|ithc|perftest|preview|staging|stg|sandbox|sbox|dev|test|ptl|ptlsbox|nonprod|localhost)([.-]|$)'
 
 # Internal tool hosts: never prod data, whatever their suffix.
-NOT_PROD_HOSTS=(tools.hmcts.net design-system.service.gov.uk github.com)
+NOT_PROD_HOSTS=(tools.hmcts.net design-system.service.gov.uk)
 NOT_PROD_BUILD_RE='(^|[.-])build\.hmcts\.net$'
 
 # Real-data files: under a Downloads directory, or one of these extensions and untracked by git.

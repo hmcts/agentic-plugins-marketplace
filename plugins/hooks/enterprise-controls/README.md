@@ -13,7 +13,7 @@ These are best-effort guards against accidents, not against deliberate evasion. 
 | PII filter | Redacts personal data (NINO, NHS number, card, CCD case reference, phone, postcode, email, date of birth) from the output of calls that can hold real data: production hosts and sessions, untracked `.vtt`, `.csv`, `.xlsx` and `.xls` files, and `~/Downloads`. Test data and git-tracked files are left exact. | `PostToolUse` (`Bash\|Read\|Grep\|WebFetch\|mcp__.*`, timeout 30) |
 | Action logging | Ships each tool call to agent-hub as an action record: tool, a one-line summary, the input scrubbed of secrets, the repo and whether it failed. A send the hub does not take is queued and retried. Records go to agent-hub in AAT (`https://agent-hub.aat.platform.hmcts.net`) unless `AGENT_HUB_URL` is set. | `PostToolUse`, `PostToolUseFailure` (async, timeout 30) |
 
-The PII filter is ported unchanged. The secret filter differs from the filter it was ported from:
+The PII filter has no off switches and a fixed two-hour sticky window. The secret filter differs from the filter it was ported from:
 
 - it also checks Monitor commands;
 - a Grep with no path, or an `rg` or `grep -r` with no path, is checked against the session's working directory;

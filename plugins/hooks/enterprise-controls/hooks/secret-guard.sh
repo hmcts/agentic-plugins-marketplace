@@ -365,9 +365,10 @@ search_root_rule() {
 # xargs) refuses the same roots as the Grep tool. Relative operands resolve against SEARCH_DIR,
 # which starts at the tool's cwd and follows cd; a directory entered by cd or -C is itself a root.
 check_search() {
-    local prog="${1##*/}" dir="$SEARCH_DIR" entered="$SEARCH_ENTERED" found=0 a pos=0 rec=0
+    local prog="${1##*/}" dir="$SEARCH_DIR" entered="$SEARCH_ENTERED" found=0 a pos=0 rec=0 fed="$SEARCH_PIPED"
     shift
     if [ "$prog" = xargs ]; then
+        fed=1
         while [ "$#" -gt 0 ]; do
             case "$1" in
                 -I | -n | -P | -L | -d | -s | -E | -a) shift ;;
@@ -419,8 +420,9 @@ check_search() {
         join_dir "$dir" "$UQ"
         search_root_rule "$JOINED"
     done
-    # A recursive search whose only operand is the pattern reads the working directory.
-    if [ "$rec" = 1 ] && [ "$pos" -le 1 ]; then search_root_rule "$dir"; fi
+    # A recursive search whose only operand is the pattern reads the working directory, unless a
+    # pipe or xargs feeds it.
+    if [ "$rec" = 1 ] && [ "$pos" -le 1 ] && [ "$fed" != 1 ]; then search_root_rule "$dir"; fi
 }
 
 # cmd_words <segment>: set CMD to the command word and ARGS to its arguments, after dropping
@@ -1107,6 +1109,8 @@ check_text() {
                 block "$flow_msg"
             fi
         fi
+        SEARCH_PIPED=""
+        [[ "${segs[i]#"${segs[i]%%[![:space:]]*}"}" == '|'* ]] && SEARCH_PIPED=1
         check_segment "$seg" "$captured" "$piped_out" "$next"
     done
 }
@@ -1129,6 +1133,7 @@ guard_tool() {
     [[ -n "$TARGET$GLOB" || "$name" = Grep ]] || exit 0
     SEARCH_DIR="$CWD"
     SEARCH_ENTERED=0
+    SEARCH_PIPED=""
 
     # Heredoc data is checked by nothing; a search pattern is skipped by the path checks only,
     # so check_search still sees every operand.

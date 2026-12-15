@@ -221,6 +221,12 @@ HOME="$T/gh" expect 2 "blocks rg -e with no path from \$HOME" "$(bash_cwd_json '
 HOME="$T/gh" expect 0 "allows rg with no path from an ordinary directory" "$(bash_cwd_json 'rg foo' "$T/gh/proj")" tool
 HOME="$T/gh" expect 0 "allows grep without -r from \$HOME" "$(bash_cwd_json 'grep foo' "$T/gh")" tool
 HOME="$T/gh" expect 0 "allows rg with a path from \$HOME" "$(bash_cwd_json 'rg foo proj' "$T/gh")" tool
+HOME="$T/gh" expect 0 "allows docker ps | rg from \$HOME" "$(bash_cwd_json 'docker ps | rg api' "$T/gh")" tool
+HOME="$T/gh" expect 0 "allows git log | rg from \$HOME" "$(bash_cwd_json 'git log --oneline | rg fix' "$T/gh")" tool
+HOME="$T/gh" expect 0 "allows kubectl get pods | rg from \$HOME" "$(bash_cwd_json 'kubectl get pods | rg api' "$T/gh")" tool
+HOME="$T/gh" expect 0 "allows fd | xargs rg from \$HOME" "$(bash_cwd_json 'fd x | xargs rg foo' "$T/gh")" tool
+HOME="$T/gh" expect 2 "blocks a piped rg with an explicit credential path" "$(bash_cwd_json 'cat x | rg foo ~/.ssh' "$T/gh")" tool
+HOME="$T/gh" expect 2 "blocks rg with no path after a piped stage" "$(bash_cwd_json 'docker ps | cat; rg password' "$T/gh")" tool
 
 # Only a home directory, or a credential directory under one, is a search root to refuse.
 HOME="$T/gh" expect 0 "allows Grep with a glob from /srv/root" "$(grep_glob_cwd_json '*.ts' /srv/root)" tool
