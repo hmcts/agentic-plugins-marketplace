@@ -3,15 +3,26 @@
 Default branch: `master`. Examples: #32 (pcd), #36 (dl), #33/#37 (admin imports, response merge),
 #39 (never set `name`), #43 (unique display names, `try_it_auth_headers`), #44 (prod), #52 (aat).
 
-**Run only when the cnp-flux-config PR (B4) is on `master` for every Try It Now environment being
-added.** Otherwise the engine refuses to start.
+**Run only when the cnp-flux-config PR (B4) is on `master` for every environment where
+amp-try-it-now runs with `AUTH_KEY_SOURCE: ENTRA` (sbox, demo, aat and prod today)** — not just the
+ones being added. The image is shared and Flux deploys each `master` merge to all of them, prod
+included; an environment without `AUTH_AUDIENCE_<CODE>` refuses to start. Check with:
+
+```bash
+for e in sbox demo aat prod; do
+  f=$(set -o pipefail; gh api "repos/hmcts/cnp-flux-config/contents/apps/amp/amp-try-it-now/$e.yaml?ref=master" --jq .content | base64 -d) \
+    && [ -n "$f" ] || { echo "$e fetch failed — stop"; exit 1; }
+  echo "$f" | grep -q 'AUTH_KEY_SOURCE: "ENTRA"' || { echo "$e not ENTRA"; continue; }
+  echo "$f" | grep -q "AUTH_AUDIENCE_$CODE_U:" && echo "$e OK" || echo "$e MISSING — stop"
+done
+```
 
 ## Files
 - `src/main/resources/registry/apis.yaml`
 - `src/main/resources/fixtures/<code>.json`
 - `contracts/<code>-<slug>.openapi.yml`
 - `src/test/java/uk/gov/hmcts/amp/tin/auth/EntraRealmConfigTest.java`
-- `apim/<env>.tfvars` for each Try It Now env: `sbox`, `demo`, `prod` (plus `aat` if the repo has it)
+- `apim/<env>.tfvars` for each Try It Now env: `sbox`, `demo`, `aat` and `prod` (prod once its Entra apps exist)
 - `apim/imports.tf` — later, Step 9
 
 ## Detect
@@ -46,8 +57,12 @@ gh api "/repos/hmcts/<spec repo>/contents/src/main/resources/openapi/openapi-spe
   --jq '.content' | base64 -d > contracts/<code>-<slug>.openapi.yml
 ```
 Prepend the same source header the other contracts have (source repo, tag, this command).
-Then scan for `$ref`s outside `#/components/schemas/` and `#/components/responses/`; if any, warn
-that `apim/apis.tf`'s merge may not carry them (the dl import failed on `responses` until #37).
+Then scan the `$ref`s:
+- **File refs** (e.g. `./examples/*.yaml`) — APIM can't resolve them. Inline their content from the
+  same tag, unchanged, and say so in the header (pcr #69).
+- **Component refs** — `apim/apis.tf`'s merge must carry every `components` section used:
+  `schemas`, `responses` (#37) and `parameters` (#69) today. Anything else (`headers`,
+  `requestBodies`, …): extend the merge in the same PR, as #37 and #69 did.
 
 ## Change 3 — fixtures
 `{"apiId":"<code>","scenarios":[…]}`, one scenario per case, built **only** from the spec's named
@@ -107,10 +122,13 @@ apis = {
 Under `administrators_product_group_ids` in `apim/imports.tf`, keyed by short code then APIM instance:
 ```hcl
 "<code>" = {
+  "sps-api-mgmt-aat"  = "…"
   "sps-api-mgmt-sbox" = "/subscriptions/<sub>/resourceGroups/rg-sps-platform-sbox/providers/Microsoft.ApiManagement/service/sps-api-mgmt-sbox/products/try-it-now-<product id>/groups/administrators"
   "sps-api-mgmt-demo" = "…"
   "sps-api-mgmt-prod" = "…"
 }
 ```
-Take each id from the failed apply's error; add only envs whose first apply has failed. Branch
-`onboard/<code>-try-it-now-admin-import`.
+Take each id from the failed apply's error (`gh run view <run> --repo hmcts/amp-try-it-now
+--log-failed`); add only envs whose first apply has failed — sbox, demo **and aat** fail together
+after B3. Expected plan per env: `1 to import, 2 to add` (the API policy and the product link the
+failed apply never reached). Branch `onboard/<code>-try-it-now-admin-import`; example #78 (pcr).
