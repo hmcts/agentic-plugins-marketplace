@@ -3,8 +3,8 @@
 Default branch: `main`. Examples: #48 (pcd sbox+stg), #52 (dl sbox+stg), #50/#53 (prod).
 
 ## Files
-- `tenants/sbox/config/apps.yaml` — for sbox and preview
-- `tenants/stg/config/apps.yaml` — for demo (and aat)
+- `tenants/sbox/config/apps.yaml` — for sbox
+- `tenants/stg/config/apps.yaml` — for preview, demo (and aat)
 - `tenants/prod/config/apps.yaml` — for prod
 
 Include only the tenants the chosen environments need. Prod may go in the same PR or its own;
@@ -70,7 +70,7 @@ make validate-config TENANT=prod
 
 ## PR
 - Branch: `onboard/<code>-entra` (prod alone: `onboard/<code>-entra-prod`)
-- Title: `AMP: register amp-api-<code> and amp-api-try-<code> in <sbox, demo[, prod]>`
+- Title: `AMP: register amp-api-<code> and amp-api-try-<code> in <sbox, stg[, prod]>`
 - Body:
   ```
   Registers the Entra resource apps for <API title> (<code>): amp-api-<code> for the API (A1) and

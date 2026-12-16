@@ -109,6 +109,9 @@ the API runs in, usually in the same pull request as B1 and A4.
 - Once per directory, not per environment: sbox and preview share one directory, aat and demo
   another, prod its own.
 
+> **Out of date (skill note, Dec 2026).** Every API on preview APIM pins the **stg** directory,
+> not sbox's: preview, demo and aat share stg; sbox has its own. See `environments.md`.
+
 ## A2. Register the API in APIM
 Repo: the API's spec repository — Terraform under `infrastructure/`, one `<env>.tfvars` per
 environment, declaring the product, the API and its policy.
@@ -179,6 +182,11 @@ plus the network path between the two tenants. APIM gets a 404 or a 500 until al
    ```
    A service instance accepts one tenant and audience, so each producer environment can be fronted
    by only one APIM instance per API.
+
+   > **Skill note:** superseded for Common Platform services. Their pods trust CP tokens only
+   > (cp-vp-aks-deploy #174/#181; prp/prd trust the CP live directory), and APIM swaps the
+   > consumer's token for a CP token. Set `AUTH_TENANT_ID` to the environment's CP directory and
+   > `AUTH_AUDIENCE` to `spn_amp_api_<code>_publisher`. See `token-exchange.md` and `producer-handoff.md`.
 3. **Network.** APIM sits on the SPS VNet in the API Marketplace tenant. Reaching a gateway in the
    producer's tenant needs a private path agreed with the platform team before any pull request —
    typically a cross-tenant VNet peering declared in `shared-platform-services-infra`, with matching
@@ -255,6 +263,10 @@ Nothing changes in the Producer API Host.
 
 sbox and demo use the ENTRA realm (real Entra tokens); local, preview and the AAT staging slot use
 SELF_ISSUED. `GET /scenarios` lists the test data a consumer can use.
+
+> **Out of date (skill note, Dec 2026).** aat and prod run ENTRA too (cnp-flux-config
+> `apps/amp/amp-try-it-now/{aat,prod}.yaml`), and Try It Now doesn't run in preview. Every
+> registered API needs `AUTH_AUDIENCE_<CODE>` in sbox, demo, aat and prod before B2 — see `cnp-flux-config.md`.
 
 ## B1. Register the sandbox's own Entra resource app
 Repo: `hmcts/external-entra-id`, named `amp-api-try-<code>`, with `app.read`. Once per directory, in
