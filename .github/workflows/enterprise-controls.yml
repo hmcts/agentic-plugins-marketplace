@@ -1,0 +1,58 @@
+name: Enterprise controls
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "plugins/hooks/enterprise-controls/**"
+      - ".github/workflows/enterprise-controls.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run tests
+        shell: bash
+        run: |
+          status=0
+          for t in plugins/hooks/enterprise-controls/tests/*.test.sh; do
+            echo "::group::$t"
+            bash "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Shellcheck
+        shell: bash
+        run: find plugins/hooks/enterprise-controls -name '*.sh' -print0 | xargs -0 shellcheck
+
+  bash-3-2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run tests under bash 3.2
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo bash:3.2 sh -c '
+            apk add --no-cache jq git >/dev/null
+            git config --global --add safe.directory "*"
+            status=0
+            for t in plugins/hooks/enterprise-controls/tests/*.test.sh; do
+              echo "::group::$t"
+              bash "$t" || status=1
+              echo "::endgroup::"
+            done
+            exit $status
+          '
