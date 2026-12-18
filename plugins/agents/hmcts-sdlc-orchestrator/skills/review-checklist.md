@@ -25,18 +25,18 @@ This overlay adds HMCTS-specific additions the `code-reviewer` agent must apply 
 - [ ] Integration-test suite is green locally (`mvn clean && ./runIntegrationTests.sh` when present); summary pasted in the PR
 
 ### Pipeline artifacts (extra)
-- [ ] An implementation-plan HTML artifact exists at `docs/pipeline/artifacts/` (exported via `skills/export-design-artifact/`) and the change matches it
+- [ ] An implementation-plan HTML artifact exists at `docs/pipeline/artifacts/` (exported via `${CLAUDE_PLUGIN_ROOT}/skills/export-design-artifact/`) and the change matches it
 - [ ] Decisions made and design gaps found during the work were captured as artifacts and surfaced at a gate
 
 ### Security (extra)
-- [ ] No connection strings, SAS tokens, or account keys — Managed Identity only (see `context/azure-sdk-guide.md`)
+- [ ] No connection strings, SAS tokens, or account keys — Managed Identity only (see `${CLAUDE_PLUGIN_ROOT}/context/azure-sdk-guide.md`)
 - [ ] No PII in log statements
 - [ ] No new Critical or High Snyk findings introduced
 
 ### Backward compatibility & conflicts
 - [ ] Every changed event, API, schema, Drools rule, or shared UI component is listed in the design's "Compatibility & Conflicts" section
 - [ ] Event and API changes are additive or versioned — nothing removed or renamed that an existing consumer uses
-- [ ] Existing consumers were identified from the `cp-meta-arch` knowledge base (`components/<repo>/contracts.md` § Consumed by — see `context/cp-meta-arch.md`), not assumed
+- [ ] Existing consumers were identified from the `cp-meta-arch` knowledge base (`components/<repo>/contracts.md` § Consumed by — see `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md`), not assumed
 - [ ] Liquibase changesets are non-destructive and include rollback
 - [ ] New user-facing behaviour that changes existing behaviour is behind a feature toggle, default off
 - [ ] `@regression` tests for affected journeys exist and pass; none deleted or loosened without justification
@@ -48,7 +48,7 @@ This overlay adds HMCTS-specific additions the `code-reviewer` agent must apply 
 - [ ] Template sample code (e.g., `ExampleController`) removed if not kept intentionally
 
 ### Logging (JSON mandatory)
-- [ ] Logs are JSON to stdout via `logstash-logback-encoder` (see `context/logging-standards.md`)
+- [ ] Logs are JSON to stdout via `logstash-logback-encoder` (see `${CLAUDE_PLUGIN_ROOT}/context/logging-standards.md`)
 - [ ] MDC contains `correlationId` and `requestId` on every request
 - [ ] No Authorization/Cookie headers, secrets, or PII in log output
 - [ ] Log levels used correctly: WARN for expected business errors, ERROR for unexpected failures

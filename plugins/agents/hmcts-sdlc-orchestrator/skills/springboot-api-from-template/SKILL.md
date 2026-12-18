@@ -52,12 +52,12 @@ files.
 
 ## Context to pull in
 
-- `context/coding-standards.md` — naming, commit conventions.
-- `context/hmcts-standards.md` — compliance and accessibility baseline.
-- `context/tech-stack.md` — version pins.
-- `context/cp-meta-arch.md` — knowledge base router; check `integrations/api-index.md` there for existing APIs before defining a new one.
+- `${CLAUDE_PLUGIN_ROOT}/context/coding-standards.md` — naming, commit conventions.
+- `${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md` — compliance and accessibility baseline.
+- `${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md` — version pins.
+- `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — knowledge base router; check `integrations/api-index.md` there for existing APIs before defining a new one.
 
-For design decisions made during the API work, invoke `skills/adr-template.md`.
+For design decisions made during the API work, invoke `${CLAUDE_PLUGIN_ROOT}/skills/adr-template.md`.
 
 ## When to use
 

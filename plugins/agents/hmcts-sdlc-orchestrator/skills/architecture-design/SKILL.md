@@ -36,7 +36,7 @@ Restate the problem in one paragraph and list your assumptions. This anchors the
 ### Step 2 — Survey the platform
 Before designing, read the relevant neighbours so the design fits reality:
 
-- Start with the `cp-meta-arch` knowledge base (see `context/cp-meta-arch.md`): the capability's row in `capabilities/capability-map.md`, the neighbouring services' `components/<repo>/interfaces.md` and `contracts.yaml`, and `platform/framework.md` / `platform/modern-by-default.md`. It is read-only; cite what you use as `cp-meta-arch:<path>`. If it is not available, say so and continue.
+- Start with the `cp-meta-arch` knowledge base (see `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md`): the capability's row in `capabilities/capability-map.md`, the neighbouring services' `components/<repo>/interfaces.md` and `contracts.yaml`, and `platform/framework.md` / `platform/modern-by-default.md`. It is read-only; cite what you use as `cp-meta-arch:<path>`. If it is not available, say so and continue.
 - `grep` for existing contexts / services mentioned in the problem across `cpp-context-*` and `cpp-mbd-*`.
 - Read the closest 1–2 analogous services' top-level structure (`pom.xml` / `build.gradle`, one command handler, one event schema).
 - Check `cpp-platform-core-domain` for existing shared schemas you should reuse.

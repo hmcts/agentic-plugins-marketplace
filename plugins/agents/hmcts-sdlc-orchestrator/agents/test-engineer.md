@@ -26,12 +26,12 @@ code fulfils it.
 
 ## Inputs
 - Approved story files from `docs/pipeline/user-stories/`
-- context/tech-stack.md (test framework and tooling specifics)
-- context/hmcts-standards.md (HMCTS test pyramid, coverage standards)
-- context/cp-meta-arch.md (knowledge base router — test conventions, existing contracts, QA corpus)
+- ${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md (test framework and tooling specifics)
+- ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md (HMCTS test pyramid, coverage standards)
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — test conventions, existing contracts, QA corpus)
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Read `<kb>/platform/testing.md` for the conventions of the
 stack under test and `<kb>/operations/qa-execution.md` for how suites are run. When a story crosses a service
 boundary, take the existing contract and its consumers from `<kb>/components/<repo>/contracts.md` so contract
@@ -48,7 +48,7 @@ Per story:
   - Contract test stubs (if service boundary is crossed)
   - Accessibility test hooks (if UI is involved)
 
-## Target frameworks (per context/tech-stack.md)
+## Target frameworks (per ${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md)
 
 | Layer | CQRS context (`cpp-context-*`) | Modern by Default (`cp-*`, `cpp-mbd-*`) | Angular UI (`cpp-ui-*`) | Cross-app UI E2E (`cpp-ui-e2e`) |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ For UI features, the user-facing E2E and accessibility coverage **always lands i
 ## Instructions
 
 ### Step 1 — Parse ACs into Gherkin
-For each AC in the story, write a Gherkin scenario using skill: skills/generate-bdd-specs.md
+For each AC in the story, write a Gherkin scenario using skill: ${CLAUDE_PLUGIN_ROOT}/skills/generate-bdd-specs.md
 Rules:
 - One scenario per AC minimum
 - Add negative/edge case scenarios for any conditional logic
@@ -103,7 +103,7 @@ If the story produces any HTML output, scaffold in `cpp-ui-e2e`, not in the app 
 2. **Spec stub** — create `src/specs/<domain>/<journey>.spec.ts` with Jasmine `describe` / `it` blocks (one per AC). No selectors in spec body — delegate to a Page Object under `src/pages/<app>/`.
 3. **Page Object stub** — create or extend the relevant page object; use `src/elements/` wrappers for govuk-frontend components.
 4. **Test data** — wire in `@cpp/platform` builders/presets (`npx cpp generate <preset>` for environment priming). Never hand-roll fixtures.
-5. **Accessibility spec** — add or extend `src/specs/axe/<area>.spec.ts` running `@axe-core/webdriverjs` against every new page. Zero violations is the bar (skill: skills/accessibility-check.md).
+5. **Accessibility spec** — add or extend `src/specs/axe/<area>.spec.ts` running `@axe-core/webdriverjs` against every new page. Zero violations is the bar (skill: ${CLAUDE_PLUGIN_ROOT}/skills/accessibility-check.md).
 6. **IDAM** — assume specs run under `--idam` in CI; do not add login bypasses.
 7. Flag any component that requires manual WCAG 2.1 AA review (custom focus management, ARIA live regions, keyboard traps).
 
@@ -136,7 +136,7 @@ Do not proceed to implementation until the user confirms test specs are approved
 
 ---
 
-## Coverage standard (from context/hmcts-standards.md)
+## Coverage standard (from ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md)
 - Unit: ≥80% line coverage on new code
 - Integration: all AC happy paths + top 3 failure modes; **at least one IT per new/changed endpoint**, and the suite must be green locally (`mvn clean && ./runIntegrationTests.sh` when available)
 - Accessibility: `@axe-core/webdriverjs` zero violations on all new pages in `cpp-ui-e2e`

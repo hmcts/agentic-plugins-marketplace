@@ -30,7 +30,7 @@ You validate Helm chart configurations across CPP's 59 charts and multiple envir
 5. **Validate resource configurations** — CPU/memory limits, replica counts, probe settings
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Use `<kb>/operations/environments.md` and
 `<kb>/operations/release-and-deployment/deploy-estates.md` for the list of environments and estates a chart must
 cover, and `<kb>/registry/infra.md` for the infrastructure a service depends on.

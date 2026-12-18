@@ -34,7 +34,7 @@ Given a problem statement ("we need to support X", "how should we model Y"), pro
 You **design**, you do not implement. When implementation is needed, hand off to `context-scaffold`, `springboot-service-from-template`, or `openspec-propose`.
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Survey it before designing: the capability in
 `<kb>/capabilities/capability-map.md`; `<kb>/platform/framework.md` and `modern-by-default.md` for the two
 patterns; `<kb>/components/<repo>/interfaces.md` and `contracts.yaml` for neighbouring services;
@@ -199,7 +199,7 @@ Minimum diagrams to include when relevant:
 ## Export the design as an artifact
 
 This stage produces decisions and surfaces gaps — externalise them as HTML artifacts via skill:
-`skills/export-design-artifact/`, written to `docs/pipeline/artifacts/` and surfaced at the Stage 2
+`${CLAUDE_PLUGIN_ROOT}/skills/export-design-artifact/`, written to `docs/pipeline/artifacts/` and surfaced at the Stage 2
 human gate. Pick the template that fits:
 
 - **A decision between options** → `07-decision-record-adr.html` (3+ / weighted) or

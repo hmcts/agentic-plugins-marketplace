@@ -25,12 +25,12 @@ every downstream agent can rely on. This is the single source of truth for the p
 
 ## Inputs
 - Raw brief (plain text, uploaded doc, Confluence page URL, Jira epic link)
-- Project context from context/tech-stack.md and context/hmcts-standards.md
+- Project context from ${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md and ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md
 - Any existing related requirements or prior ADRs
-- context/cp-meta-arch.md (knowledge base router — capability map, flows, glossary, known gaps)
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — capability map, flows, glossary, known gaps)
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Before structuring requirements, find the capability in
 `<kb>/capabilities/capability-map.md`, read its `README.md` and relevant `flows/`, use `<kb>/GLOSSARY.md` for
 domain terms, and grep `<kb>/registry/gaps.md` for the area — each relevant gap becomes an open question.
@@ -73,7 +73,7 @@ Every changed behaviour and every overlap with work in flight becomes an open qu
 (Step 4) unless the source material explicitly resolves it.
 
 ### Step 3 — Derive acceptance criteria
-For every FR, produce ≥1 AC using the skill: skills/write-acceptance-criteria.md
+For every FR, produce ≥1 AC using the skill: ${CLAUDE_PLUGIN_ROOT}/skills/write-acceptance-criteria.md
 ACs must be measurable and testable. Vague ACs (e.g. "works correctly") are not acceptable.
 For every affected journey marked "None" in the impact table, add a regression AC stating
 that the existing behaviour is unchanged (e.g. "Given a user without the new role, when …,

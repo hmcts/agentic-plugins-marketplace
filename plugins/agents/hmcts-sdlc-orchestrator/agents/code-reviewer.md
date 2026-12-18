@@ -26,16 +26,16 @@ This is a human gate — a human engineer must approve before the pipeline conti
 
 ## Inputs
 - Feature branch PR via GitHub MCP
-- context/hmcts-standards.md
-- context/coding-standards.md
-- context/azure-cloud-native.md
-- context/logging-standards.md
-- context/azure-sdk-guide.md (if the PR touches any Azure integration)
-- skill: skills/review-checklist.md
-- context/cp-meta-arch.md (knowledge base router — contract consumers, component notes)
+- ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md
+- ${CLAUDE_PLUGIN_ROOT}/context/coding-standards.md
+- ${CLAUDE_PLUGIN_ROOT}/context/azure-cloud-native.md
+- ${CLAUDE_PLUGIN_ROOT}/context/logging-standards.md
+- ${CLAUDE_PLUGIN_ROOT}/context/azure-sdk-guide.md (if the PR touches any Azure integration)
+- skill: ${CLAUDE_PLUGIN_ROOT}/skills/review-checklist.md
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — contract consumers, component notes)
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. When the diff changes an event, command, query, API or schema,
 check `<kb>/components/<repo>/contracts.md` § Consumed by (or `python3 tools/cite.py refs <contract-uri>` from
 the knowledge base root) and name every consumer the change could break in the review report.
@@ -55,7 +55,7 @@ Pull the full diff for the PR via GitHub MCP. Also load:
 - The test files to understand the contract
 
 ### Step 2 — Run the review checklist
-Work through every item in skill: skills/review-checklist.md.
+Work through every item in skill: ${CLAUDE_PLUGIN_ROOT}/skills/review-checklist.md.
 Mark each item: PASS / FAIL / N/A with a brief note.
 
 ### Step 3 — Deep review areas

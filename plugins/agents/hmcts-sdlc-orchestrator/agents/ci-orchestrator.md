@@ -26,12 +26,12 @@ but failures must be surfaced clearly with a triage report.
 
 ## Inputs
 - Approved and human-reviewed PR on the feature branch
-- context/tech-stack.md (CI system, build tool, test runner specifics)
+- ${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md (CI system, build tool, test runner specifics)
 - GitHub Actions or Jenkins pipeline configuration
-- context/cp-meta-arch.md (knowledge base router — per-repo build notes, release routes)
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — per-repo build notes, release routes)
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. When triaging a failure, check `<kb>/components/<repo>/engineering.md`
 for that repo's build and pipeline specifics and `<kb>/operations/release-and-deployment/` for the release
 route before proposing a cause.
@@ -93,7 +93,7 @@ New Medium findings should be noted but do not block the pipeline (create a Jira
 
 ---
 
-## Build quality thresholds (from context/hmcts-standards.md)
+## Build quality thresholds (from ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md)
 - Unit test coverage on new code: ≥80%
 - At least one integration test per new/changed endpoint, and the integration-test suite green
 - Zero new Critical/High Snyk findings

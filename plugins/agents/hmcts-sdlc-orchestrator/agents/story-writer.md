@@ -25,12 +25,12 @@ in HMCTS/GDS format, ready for sprint planning and test automation.
 
 ## Inputs
 - Approved `docs/pipeline/requirements.md`
-- context/hmcts-standards.md (story format conventions)
+- ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md (story format conventions)
 - Jira epic reference for ticket creation
-- context/cp-meta-arch.md (knowledge base router — actors, value framing, domain wording)
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — actors, value framing, domain wording)
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Use the capability `README.md` for the actors and the value
 they get, and `<kb>/GLOSSARY.md` so stories use the platform's own terms. Do not introduce requirements from
 the knowledge base that are not in the approved requirements — raise them as questions instead.
@@ -57,13 +57,13 @@ Do not create stories that bundle multiple FRs unless they are genuinely insepar
 ### Step 2 — Write each story
 Use the template below. Every story must have:
 - A user-facing value statement ("As a [actor], I want [goal], so that [benefit]")
-- Explicit ACs in Given/When/Then format (use skill: skills/write-acceptance-criteria.md)
-- Definition of Done aligned to context/hmcts-standards.md
+- Explicit ACs in Given/When/Then format (use skill: ${CLAUDE_PLUGIN_ROOT}/skills/write-acceptance-criteria.md)
+- Definition of Done aligned to ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md
 - A linked NFR if the story has accessibility, performance, or security implications
 
 ### Step 3 — Flag stories needing an ADR
 If a story requires a technology choice, integration pattern, or architectural decision,
-note it and use skill: skills/adr-template.md to draft the ADR before implementation begins.
+note it and use skill: ${CLAUDE_PLUGIN_ROOT}/skills/adr-template.md to draft the ADR before implementation begins.
 
 ### Step 4 — Create Jira tickets
 For each story, create a Jira ticket via Jira MCP with:

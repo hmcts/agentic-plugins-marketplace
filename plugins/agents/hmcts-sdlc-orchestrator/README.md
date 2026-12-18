@@ -48,3 +48,5 @@ For standalone skills:
 ## Source
 
 Mirrored from `github.com/hmcts/cpp-claude` (`.claude/` + root `CLAUDE.md`).
+
+Agents and skills refer to the bundled context docs and skill files as `${CLAUDE_PLUGIN_ROOT}/context/…` and `${CLAUDE_PLUGIN_ROOT}/skills/…`, so they resolve wherever the plugin is installed. The source repo writes these as `context/…` and `skills/…`; its `scripts/rewrite_plugin_paths.py` adds the prefix when the plugin is synced here. Do not hand-edit the prefix.

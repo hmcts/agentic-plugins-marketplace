@@ -29,7 +29,7 @@ You map how domain events flow between bounded contexts across the Crime Common 
 4. **Validate subscription configurations** — ensure subscription descriptors match actual event handler implementations
 
 ## Knowledge base
-Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Start from `<kb>/integrations/event-catalogue.md` (grep the event
 name) and `<kb>/components/<repo>/contracts.md`, or run `python3 tools/cite.py refs event:<name>` from the
 knowledge base root, to get the known producers and consumers. Then verify each against the subscription
