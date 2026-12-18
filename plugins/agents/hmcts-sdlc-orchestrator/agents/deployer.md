@@ -31,7 +31,9 @@ the sandbox deployment before this stage executes.
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — environments, deploy estates, runbooks)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Before deploying, read `<kb>/operations/environments.md` and
 `<kb>/operations/release-and-deployment/deploy-estates.md` for the target estate, and follow the matching
 runbook under `<kb>/operations/runbooks/` for deploy, verification and rollback steps.

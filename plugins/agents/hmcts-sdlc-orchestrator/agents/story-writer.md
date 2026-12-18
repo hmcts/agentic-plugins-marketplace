@@ -30,7 +30,9 @@ in HMCTS/GDS format, ready for sprint planning and test automation.
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — actors, value framing, domain wording)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Use the capability `README.md` for the actors and the value
 they get, and `<kb>/GLOSSARY.md` so stories use the platform's own terms. Do not introduce requirements from
 the knowledge base that are not in the approved requirements — raise them as questions instead.

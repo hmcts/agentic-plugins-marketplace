@@ -29,7 +29,9 @@ You audit role-based access control configurations across CPP context services. 
 4. **Role inventory** — catalogue all roles and their permissions across the platform
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Use `<kb>/platform/security.md` for the platform access-control
 model and `<kb>/integrations/api-index.md` (grep the service) for the endpoints that should be protected.
 Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge

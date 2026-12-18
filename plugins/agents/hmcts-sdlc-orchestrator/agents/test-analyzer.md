@@ -30,7 +30,9 @@ You analyze test suites across CPP context services, API tests, and UI applicati
 5. **Cross-module test coordination** — check integration test coverage across related services
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Use `<kb>/platform/testing.md` and `<kb>/operations/qa-execution.md`
 for the suites and conventions in force, and `<kb>/components/<repo>/contracts.md` for the commands, queries and
 events a service exposes when building the inventory of what should be tested.

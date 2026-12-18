@@ -31,7 +31,9 @@ but failures must be surfaced clearly with a triage report.
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — per-repo build notes, release routes)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. When triaging a failure, check `<kb>/components/<repo>/engineering.md`
 for that repo's build and pipeline specifics and `<kb>/operations/release-and-deployment/` for the release
 route before proposing a cause.

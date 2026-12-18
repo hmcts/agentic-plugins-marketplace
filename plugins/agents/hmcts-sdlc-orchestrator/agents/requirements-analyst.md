@@ -30,7 +30,9 @@ every downstream agent can rely on. This is the single source of truth for the p
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — capability map, flows, glossary, known gaps)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Before structuring requirements, find the capability in
 `<kb>/capabilities/capability-map.md`, read its `README.md` and relevant `flows/`, use `<kb>/GLOSSARY.md` for
 domain terms, and grep `<kb>/registry/gaps.md` for the area — each relevant gap becomes an open question.

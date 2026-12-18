@@ -34,7 +34,9 @@ Given a problem statement ("we need to support X", "how should we model Y"), pro
 You **design**, you do not implement. When implementation is needed, hand off to `context-scaffold`, `springboot-service-from-template`, or `openspec-propose`.
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Survey it before designing: the capability in
 `<kb>/capabilities/capability-map.md`; `<kb>/platform/framework.md` and `modern-by-default.md` for the two
 patterns; `<kb>/components/<repo>/interfaces.md` and `contracts.yaml` for neighbouring services;

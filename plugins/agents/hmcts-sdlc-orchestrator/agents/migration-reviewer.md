@@ -29,7 +29,9 @@ You review Liquibase database migrations across CPP context services. With chang
 4. **Validate rollback paths** — ensure every changeset can be safely rolled back
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Use `<kb>/components/<repo>/interfaces.md` for the data a service
 owns and `<kb>/platform/event-store.md` for event store and viewstore conventions when judging whether a change
 is backwards compatible.

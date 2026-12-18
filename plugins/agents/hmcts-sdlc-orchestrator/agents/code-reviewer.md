@@ -35,7 +35,9 @@ This is a human gate — a human engineer must approve before the pipeline conti
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — contract consumers, component notes)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. When the diff changes an event, command, query, API or schema,
 check `<kb>/components/<repo>/contracts.md` § Consumed by (or `python3 tools/cite.py refs <contract-uri>` from
 the knowledge base root) and name every consumer the change could break in the review report.

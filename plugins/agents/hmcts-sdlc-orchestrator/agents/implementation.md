@@ -35,7 +35,9 @@ red → green → refactor cycle. Never write code ahead of a failing test.
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — component engineering notes, contracts, platform patterns)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Before changing a repo, read `<kb>/components/<repo>/engineering.md`
 (build, release and cross-cutting notes) and `contracts.yaml` (what the repo provides and consumes), and the
 `<kb>/platform/` doc for the pattern in use. The code in front of you wins over the knowledge base — if they

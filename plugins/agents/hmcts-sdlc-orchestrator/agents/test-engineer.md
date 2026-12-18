@@ -31,7 +31,9 @@ code fulfils it.
 - ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — test conventions, existing contracts, QA corpus)
 
 ## Knowledge base
-Follow `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
 and ranks below source code. Read `<kb>/platform/testing.md` for the conventions of the
 stack under test and `<kb>/operations/qa-execution.md` for how suites are run. When a story crosses a service
 boundary, take the existing contract and its consumers from `<kb>/components/<repo>/contracts.md` so contract
