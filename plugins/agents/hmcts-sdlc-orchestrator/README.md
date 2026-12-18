@@ -10,7 +10,7 @@ Bundled Claude Code plugin that ships the **HMCTS SDLC pipeline** for the Crime 
 | **Skills** (`skills/`) | springboot-service-from-template, springboot-api-from-template, cpp-test-authoring, context-service-guide, context-scaffold, api-contract-check, architecture-design, dependency-audit, pipeline-debug, review-pr, export-design-artifact, terraform-validate, openspec-* |
 | **Hooks** (`hooks/`) | guard-bash, guard-paths, block-pii, block-secrets |
 | **Commands** (`commands/`) | opsx/* |
-| **Context** (`context/`) | tech-stack, hmcts-standards, azure-cloud-native, azure-sdk-guide, cloud-adoption-rationale, coding-standards, logging-standards |
+| **Context** (`context/`) | tech-stack, hmcts-standards, azure-cloud-native, azure-sdk-guide, cloud-adoption-rationale, coding-standards, logging-standards, cp-meta-arch (knowledge-base router) |
 | **Orchestration** | `CLAUDE.md` — the 8-stage pipeline definition |
 
 ## Prerequisites
@@ -18,6 +18,7 @@ Bundled Claude Code plugin that ships the **HMCTS SDLC pipeline** for the Crime 
 - Claude Code with the [agentic-plugins-marketplace](https://github.com/hmcts/agentic-plugins-marketplace) registered
 - For `openspec-*` commands: the `openspec` CLI on your `PATH` (see `commands/opsx/` for details)
 - GitHub MCP or Jenkins MCP configured if using the CI/CD pipeline agents
+- A checkout of [`hmcts/cp-meta-arch`](https://github.com/hmcts/cp-meta-arch), the read-only CPP knowledge base the agents consult and cite. It is found via `$CP_META_ARCH_HOME`, or as a `cp-meta-arch` directory beside the repo being worked on. Without it the agents carry on and mark the affected facts as unverified. See `context/cp-meta-arch.md`.
 
 ## Installation
 
@@ -47,3 +48,5 @@ For standalone skills:
 ## Source
 
 Mirrored from `github.com/hmcts/cpp-claude` (`.claude/` + root `CLAUDE.md`).
+
+Agents and skills refer to the bundled context docs and skill files as `${CLAUDE_PLUGIN_ROOT}/context/…` and `${CLAUDE_PLUGIN_ROOT}/skills/…`, so they resolve wherever the plugin is installed. The source repo writes these as `context/…` and `skills/…`; its `scripts/rewrite_plugin_paths.py` adds the prefix when the plugin is synced here. Do not hand-edit the prefix.

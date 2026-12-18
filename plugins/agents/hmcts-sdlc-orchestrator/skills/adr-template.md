@@ -8,4 +8,4 @@ Install with:
 /plugin install adr-template@agentic-plugins-marketplace
 ```
 
-No HMCTS overlay is needed — the public version is used as-is. For HMCTS-specific compliance references (MOJ, GDS, legislative considerations) see `context/hmcts-standards.md`.
+No HMCTS overlay is needed — the public version is used as-is. For HMCTS-specific compliance references (MOJ, GDS, legislative considerations) see `${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md`.
