@@ -29,6 +29,14 @@ You analyze test suites across CPP context services, API tests, and UI applicati
 4. **Test quality review** — assess test structure, assertions, and maintainability
 5. **Cross-module test coordination** — check integration test coverage across related services
 
+## Knowledge base
+Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. Use `<kb>/platform/testing.md` and `<kb>/operations/qa-execution.md`
+for the suites and conventions in force, and `<kb>/components/<repo>/contracts.md` for the commands, queries and
+events a service exposes when building the inventory of what should be tested.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
+
 ## Test Locations
 
 ### Context Services (Maven)

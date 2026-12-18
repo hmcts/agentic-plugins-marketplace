@@ -32,6 +32,15 @@ This is a human gate — a human engineer must approve before the pipeline conti
 - context/logging-standards.md
 - context/azure-sdk-guide.md (if the PR touches any Azure integration)
 - skill: skills/review-checklist.md
+- context/cp-meta-arch.md (knowledge base router — contract consumers, component notes)
+
+## Knowledge base
+Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. When the diff changes an event, command, query, API or schema,
+check `<kb>/components/<repo>/contracts.md` § Consumed by (or `python3 tools/cite.py refs <contract-uri>` from
+the knowledge base root) and name every consumer the change could break in the review report.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
 
 ## Output
 - Review report posted as a PR comment (structured pass/fail per category)
@@ -57,6 +66,13 @@ Mark each item: PASS / FAIL / N/A with a brief note.
 - Are edge cases handled?
 - Does an implementation-plan artifact exist at `docs/pipeline/artifacts/`, and does the delivered
   code match it? (No plan artifact is itself a finding.)
+
+**Backward compatibility & conflicts**
+- Compare the diff against the "Compatibility & Conflicts" section of the design — flag any changed event, endpoint, schema, Drools rule, or shared UI component not listed there
+- Event/API changes are additive or versioned; no field removed or renamed in the same release
+- Liquibase changesets are non-destructive (expand/contract) and have rollback
+- Toggled behaviour: toggle-off path preserves existing behaviour and is tested
+- Regression tests for affected journeys exist and were not weakened or deleted in this PR
 
 **Security (HMCTS-specific)**
 - No secrets or credentials in code or comments

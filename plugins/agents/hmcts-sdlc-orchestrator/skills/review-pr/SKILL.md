@@ -117,6 +117,7 @@ Always check regardless of repo type:
 - [ ] No secrets, API keys, or credentials in code
 - [ ] No hardcoded environment-specific values (use configuration)
 - [ ] Breaking changes to APIs are clearly documented
+- [ ] For any changed event, command, query or API, consumers were checked in the `cp-meta-arch` knowledge base (`components/<repo>/contracts.md` § Consumed by — see `context/cp-meta-arch.md`) and each affected consumer is named in the review
 - [ ] Changes are backward compatible (or migration path documented)
 - [ ] Test coverage is adequate for the change
 - [ ] New endpoints (any repo type) ship with at least one integration test, and the IT suite is green

@@ -32,6 +32,7 @@ Before writing test code:
 2. For UI scenarios, the Gherkin draft exists — apply `generate-bdd-specs` if missing
 3. Jira ticket is linked (hard rule from `claude/CLAUDE.md`)
 4. No PII, case data, or court reference numbers in any planned fixture, feature, or assertion (hard rule)
+5. For the journey or API under test, check the `cp-meta-arch` knowledge base (see `context/cp-meta-arch.md`): `platform/testing.md` for suite conventions and the capability's `flows/` for the end-to-end behaviour the test should follow
 
 ## Step 1 — Identify the Repo and Test Layer
 

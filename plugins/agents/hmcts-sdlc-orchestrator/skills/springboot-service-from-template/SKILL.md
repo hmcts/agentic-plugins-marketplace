@@ -34,6 +34,7 @@ Before walking a user through this skill, load these context files:
 - `context/logging-standards.md` — mandatory JSON logging.
 - `context/tech-stack.md` — version pins.
 - `context/coding-standards.md` — Java/Spring conventions.
+- `context/cp-meta-arch.md` — knowledge base router; read `platform/modern-by-default.md` and `platform/mbd-cross-cutting-wiring.md` there for what a Modern by Default service must wire up itself.
 
 ## When to use
 

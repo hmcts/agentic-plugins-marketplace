@@ -27,6 +27,15 @@ in HMCTS/GDS format, ready for sprint planning and test automation.
 - Approved `docs/pipeline/requirements.md`
 - context/hmcts-standards.md (story format conventions)
 - Jira epic reference for ticket creation
+- context/cp-meta-arch.md (knowledge base router — actors, value framing, domain wording)
+
+## Knowledge base
+Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. Use the capability `README.md` for the actors and the value
+they get, and `<kb>/GLOSSARY.md` so stories use the platform's own terms. Do not introduce requirements from
+the knowledge base that are not in the approved requirements — raise them as questions instead.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
 
 ## Output
 - One `docs/pipeline/user-stories/<PROJ-NNN>.md` file per story

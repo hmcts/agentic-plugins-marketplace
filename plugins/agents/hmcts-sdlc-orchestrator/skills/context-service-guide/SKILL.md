@@ -25,6 +25,8 @@ Provides a structured walkthrough of any CP context service repository to help d
 
 Determine which `cpp-context-*` repo the user is asking about. If they're in a subdirectory, resolve to the repo root.
 
+If the `cp-meta-arch` knowledge base is available (see `context/cp-meta-arch.md`), read `components/<repo>/README.md`, `interfaces.md` and `contracts.md` there first — they summarise the service's purpose, boundary, and who consumes it. Then confirm against the repo itself; the code wins where they differ.
+
 ### Step 2: Read Key Files
 
 Read these files in parallel to build a complete picture:

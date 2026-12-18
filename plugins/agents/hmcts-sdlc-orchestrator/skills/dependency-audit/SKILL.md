@@ -101,5 +101,6 @@ For each mismatch, provide:
 
 - The parent POM chain is: `cp-maven-super-pom` → `cp-maven-parent-pom` → `cp-maven-framework-parent-pom` → service POM
 - `cp-maven-common-bom` manages transitive dependency versions — check it for the canonical version of third-party libs
+- The `cp-meta-arch` knowledge base records the current version pin per repo in `registry/fleet.md` and each repo's build notes in `components/<repo>/engineering.md` (see `context/cp-meta-arch.md`) — a quick baseline before reading every POM
 - Renovate bot creates automated PRs for dependency updates — check for open Renovate PRs before manually updating
 - Framework library version changes often require coordinated releases across multiple context services

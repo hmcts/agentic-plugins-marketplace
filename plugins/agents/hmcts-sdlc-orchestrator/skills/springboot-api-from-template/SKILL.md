@@ -55,6 +55,7 @@ files.
 - `context/coding-standards.md` — naming, commit conventions.
 - `context/hmcts-standards.md` — compliance and accessibility baseline.
 - `context/tech-stack.md` — version pins.
+- `context/cp-meta-arch.md` — knowledge base router; check `integrations/api-index.md` there for existing APIs before defining a new one.
 
 For design decisions made during the API work, invoke `skills/adr-template.md`.
 

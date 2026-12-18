@@ -33,6 +33,14 @@ This overlay adds HMCTS-specific additions the `code-reviewer` agent must apply 
 - [ ] No PII in log statements
 - [ ] No new Critical or High Snyk findings introduced
 
+### Backward compatibility & conflicts
+- [ ] Every changed event, API, schema, Drools rule, or shared UI component is listed in the design's "Compatibility & Conflicts" section
+- [ ] Event and API changes are additive or versioned — nothing removed or renamed that an existing consumer uses
+- [ ] Existing consumers were identified from the `cp-meta-arch` knowledge base (`components/<repo>/contracts.md` § Consumed by — see `context/cp-meta-arch.md`), not assumed
+- [ ] Liquibase changesets are non-destructive and include rollback
+- [ ] New user-facing behaviour that changes existing behaviour is behind a feature toggle, default off
+- [ ] `@regression` tests for affected journeys exist and pass; none deleted or loosened without justification
+
 ### Spring Boot template alignment (Spring Boot services)
 - [ ] `build.gradle`, `gradle/*.gradle`, `Dockerfile`, `logback.xml`, `.github/workflows/` unchanged from template (or ADR recorded)
 - [ ] `spring.application.name` and `management.metrics.tags.service` match the repo name
@@ -63,3 +71,4 @@ Run the `accessibility-check` skill (install `accessibility-check@agentic-plugin
 - Any unresolved **PII leak** in logs or test data → **block merge, must fix**
 - Any **new/changed endpoint without an integration test**, or an IT suite that is not green → **block merge, must fix**
 - **No implementation-plan artifact** at `docs/pipeline/artifacts/` for a backend feature/bugfix → **block merge, must fix**
+- Any **unversioned breaking change** to an event, API, or schema with existing consumers → **block merge, must fix**

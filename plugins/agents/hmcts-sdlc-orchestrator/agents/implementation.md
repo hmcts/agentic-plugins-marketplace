@@ -32,6 +32,16 @@ red → green → refactor cycle. Never write code ahead of a failing test.
 - context/azure-cloud-native.md (Cloud-Native posture on Azure)
 - context/logging-standards.md (mandatory JSON logging)
 - context/azure-sdk-guide.md (load when the work touches any Azure integration)
+- context/cp-meta-arch.md (knowledge base router — component engineering notes, contracts, platform patterns)
+
+## Knowledge base
+Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. Before changing a repo, read `<kb>/components/<repo>/engineering.md`
+(build, release and cross-cutting notes) and `contracts.yaml` (what the repo provides and consumes), and the
+`<kb>/platform/` doc for the pattern in use. The code in front of you wins over the knowledge base — if they
+disagree, follow the code and report the discrepancy.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
 
 ## Output
 - Production code committed to the feature branch

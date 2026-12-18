@@ -20,6 +20,8 @@ Helps debug, understand, and configure Azure DevOps pipelines across CP reposito
 
 Read the repo's `azure-pipelines.yml` (or `azure-pipelines.yaml`). This is the entry point.
 
+For background on how this repo is built and released, the `cp-meta-arch` knowledge base has `components/<repo>/engineering.md` and `operations/release-and-deployment/` (see `context/cp-meta-arch.md`).
+
 ### Step 2: Trace Template References
 
 CP pipelines use shared templates from `cpp-azure-devops-templates`. Template references look like:

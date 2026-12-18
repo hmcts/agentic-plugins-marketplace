@@ -65,6 +65,8 @@ For RAML definitions, verify:
 
 ### Step 4: Cross-Context Contract Verification
 
+To find which contexts consume a contract, use the `cp-meta-arch` knowledge base (see `context/cp-meta-arch.md`): `components/<repo>/contracts.md` § Consumed by, or `integrations/event-catalogue.md` and `integrations/api-index.md` (grep the name). Then verify each consumer in source as below.
+
 When context A consumes events from context B:
 
 1. Read B's event schema from `{b}-domain/{b}-domain-event/src/main/resources/json/schema/`

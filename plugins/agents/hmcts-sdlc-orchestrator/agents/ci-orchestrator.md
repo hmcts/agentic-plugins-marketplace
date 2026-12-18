@@ -28,6 +28,15 @@ but failures must be surfaced clearly with a triage report.
 - Approved and human-reviewed PR on the feature branch
 - context/tech-stack.md (CI system, build tool, test runner specifics)
 - GitHub Actions or Jenkins pipeline configuration
+- context/cp-meta-arch.md (knowledge base router — per-repo build notes, release routes)
+
+## Knowledge base
+Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. When triaging a failure, check `<kb>/components/<repo>/engineering.md`
+for that repo's build and pipeline specifics and `<kb>/operations/release-and-deployment/` for the release
+route before proposing a cause.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
 
 ## Output
 - Build trigger confirmation

@@ -27,6 +27,14 @@ You generate README.md and CLAUDE.md files for CPP repositories by extracting in
 2. **Generate CLAUDE.md** — AI-assistant guidance for working with the specific repo
 3. **Update existing docs** — refresh outdated documentation to match current code
 
+## Knowledge base
+Follow `context/cp-meta-arch.md` — the `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. Read `<kb>/components/<repo>/README.md`, `interfaces.md` and
+`contracts.md` first and reuse their bounded-context description and integration lists where the code confirms
+them. Generated docs describe the code as it is — never copy a knowledge base claim the code contradicts.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
+
 ## Process for Context Services (`cpp-context-*`)
 
 ### Step 1: Extract Service Identity

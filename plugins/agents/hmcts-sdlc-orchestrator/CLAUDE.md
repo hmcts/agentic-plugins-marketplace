@@ -4,11 +4,16 @@
 This is an HMCTS engineering project. All work must comply with HMCTS engineering standards,
 GDS Service Manual principles, and MOJ security and accessibility requirements.
 
+Paths written as `context/…`, `agents/…` and `skills/…` in this file, and in the agents and skills, are shorthand:
+they resolve under `.claude/` in this repo, or under the plugin root when this is installed as a plugin.
+If a path does not open as written, open it there — do not skip the file.
+
 Always load the following before any pipeline stage:
 - `context/tech-stack.md`
 - `context/hmcts-standards.md`
 - `context/azure-cloud-native.md` — Cloud-Native posture and Shared Responsibility Model on Azure.
 - `context/logging-standards.md` — mandatory JSON logging for Spring Boot services.
+- `context/cp-meta-arch.md` — router for the `cp-meta-arch` knowledge base (capabilities, components, contracts, platform patterns, environments, runbooks). Load the router always; look up the knowledge base itself on demand, as the router directs.
 
 Load on demand when relevant:
 - `context/azure-sdk-guide.md` — when working on any Azure service integration.
@@ -94,6 +99,7 @@ Stage 5 — see the Hard rules.
   test per new endpoint**, and the integration-test suite MUST be green when run locally — via
   `mvn clean && ./runIntegrationTests.sh` when that script exists at the repo root, otherwise the
   repo's documented IT command. Never weaken or skip an IT to go green.
+- Consult the `cp-meta-arch` knowledge base before asserting any fact about CPP capabilities, components, contracts, integrations or environments, and cite it. It is read-only — never write to it. If it is unavailable, say so and flag the affected facts as unverified. See `context/cp-meta-arch.md`.
 - For Spring Boot services: the HMCTS templates (`service-hmcts-crime-springboot-template`, `api-hmcts-crime-template`) are the master source. Use `skills/springboot-service-from-template/` or `skills/springboot-api-from-template/` to adopt them — do not scaffold build files, Dockerfile, or logback config from scratch. Deviations require an ADR.
 - JSON logging to stdout is mandatory for Spring Boot services. See `context/logging-standards.md`.
 - Azure integrations use the Azure SDK via Managed Identity. Connection strings, SAS tokens, and account keys are not permitted in code, config, env vars, or Helm values. See `context/azure-sdk-guide.md`.

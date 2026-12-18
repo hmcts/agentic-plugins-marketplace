@@ -49,6 +49,15 @@ case "$path" in
   *.pem|*.key|*.pfx|*.p12)                   block "certificate / key file" ;;
 esac
 
+# CLI credential stores in a home directory: ~/.kube (default kubeconfig) and
+# ~/.azure (token cache, service principal entries). A directory of the same
+# name inside a repo, such as <repo>/.azure/pipelines, is not one of these.
+home_re='^(~|/Users/[^/]+|/home/[^/]+|/root)'
+rel="$path"
+[[ -n "${HOME:-}" && "$path" == "$HOME"/* ]] && rel="~${path#"$HOME"}"
+if [[ "$rel" =~ ${home_re}/\.kube/ ]];  then block "kubeconfig"; fi
+if [[ "$rel" =~ ${home_re}/\.azure/ ]]; then block "Azure CLI credentials"; fi
+
 # Prod Helm values — read is fine, writes/edits are blocked
 if [[ "$tool" != "Read" ]]; then
   case "$path" in
