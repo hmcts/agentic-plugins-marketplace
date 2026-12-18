@@ -79,7 +79,7 @@ pre="$(printf '%s' "$cmd" | awk -v sink="$sink" '
     }
     # Kept text that holds commands of its own is also read as commands:
     # every quoted script when a shell is named, and any $( ) or backticks.
-    # Quotes nested in a script are removed the same way ('main' -> main).
+    # Quotes nested in a script are removed the same way (a quoted main becomes main).
     if (sink && body ~ /[;|&()`\n\047"]/) {
       if (kind == "d") gsub(/\\"/, "\"", body)
       extra[++nextra] = body; extranc[nextra] = (kind == "d"); put("_Q_"); return
@@ -210,6 +210,7 @@ pre="$(printf '%s' "$cmd" | awk -v sink="$sink" '
   }
 ' | sed -E -e 's/(^|[[:space:]])[0-9]+([<>])/\1\2/g' \
            -e 's/[<>]+&?[[:space:]]*[^[:space:];|&()`]*/ /g')" || confused=1
+# shellcheck disable=SC2020  # tr maps each separator character to a newline, by design
 view="$(tr -d '\001\002' <<<"$pre" | tr ';|&()`' '\n\n\n\n\n\n')"
 
 # A second view for the git rules, where an unquoted $( ) or backtick
@@ -217,6 +218,7 @@ view="$(tr -d '\001\002' <<<"$pre" | tr ';|&()`' '\n\n\n\n\n\n')"
 # `git push --force $(git remote) main` are not separated. The substitution's
 # own text is kept (it may supply the flag or the branch) with its separators
 # turned into spaces.
+# shellcheck disable=SC2020
 flat="$(awk '{
     line = $0
     while (match(line, /\$\([^()]*\)|`[^`]*`/)) {
@@ -233,6 +235,7 @@ flat="$(awk '{
 # `git commit --date="$(git log -n 1 ...)"` is not read as the commit's flag.
 # The substitution's text becomes a command of its own, so a commit inside one
 # (`x=$(git commit -n ...)`) is still checked.
+# shellcheck disable=SC2020
 bare="$(awk '{
     nq = 1; q[1] = $0
     for (x = 1; x <= nq; x++) {
@@ -260,6 +263,7 @@ fi
 # Lower-cased copies for the prod/live rules, with non-prod / non-live names
 # (cpp-non-prod-aks) neutralised so they are not read as prod. "non" must
 # start a word: canon-prod is still prod.
+# shellcheck disable=SC2018,SC2019  # ASCII-only lower-casing is intended
 nonprod() { tr 'A-Z' 'a-z' | sed -E 's/(^|[^a-z0-9])non[-_]?(production|prod|live)/\1nonp/g'; }
 lview="$(nonprod <<<"$view")"
 lcmd="$(nonprod <<<"$cmd")"
@@ -363,6 +367,7 @@ RM='(^|[[:space:]])([^[:space:]]*/)?rm[[:space:]]'
 REC="${RM}(.*[[:space:]])?(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(\$|[[:space:]])"
 CHILD='[^/[:space:]*]+'
 # ${HOME:?}, ${HOME:-x} and ${HOME:=x} are still the home directory when it is set.
+# shellcheck disable=SC2016  # a regex that matches the literal text $HOME, not an expansion
 HOMEDIR='(~|\$HOME|\$\{HOME(:?[-?=][^}]*)?\}|/Users/[^/[:space:]*]+|/home/[^/[:space:]*]+)'
 LAST='[^/[:space:]]+'   # a final path segment, which may be a glob (cpp-*, .*, D*)
 SYSDIR="/(etc|usr|var|bin|sbin|lib|lib64|opt|System|Library|Applications|Volumes|private|root|boot|dev|proc|sys|run|srv|mnt|media|data|Users|home)(/${LAST})?"
