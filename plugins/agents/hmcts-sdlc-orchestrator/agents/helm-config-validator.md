@@ -29,6 +29,16 @@ You validate Helm chart configurations across CPP's 59 charts and multiple envir
 4. **Detect configuration drift** — compare values across environments for unexpected differences
 5. **Validate resource configurations** — CPU/memory limits, replica counts, probe settings
 
+## Knowledge base
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. Use `<kb>/operations/environments.md` and
+`<kb>/operations/release-and-deployment/deploy-estates.md` for the list of environments and estates a chart must
+cover, and `<kb>/registry/infra.md` for the infrastructure a service depends on.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
+
 ## Chart Locations
 
 ```

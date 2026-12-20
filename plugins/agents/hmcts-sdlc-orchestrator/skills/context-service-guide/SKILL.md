@@ -5,9 +5,9 @@ description: Navigate and understand any legacy cpp-context-* WildFly/Maven serv
 
 > ⚠️ **Legacy WildFly context services only.** The patterns in this skill — `cpp-context-*` Maven multi-modules, `-command-api` / `-query-api` / `-domain-event`, RAML, custom CQRS plumbing, `subscriptions-descriptor.yaml` — are **WildFly-era patterns and must not be applied to new Spring Boot services**. They exist here to help engineers onboard to existing services.
 >
-> For **new Spring Boot services**, use `skills/springboot-service-from-template/`.
-> For **new HMCTS Marketplace API specs**, use `skills/springboot-api-from-template/`.
-> Cross-pollinating these patterns into a Spring Boot service is a design regression — the master source for Spring Boot is the HMCTS template (see `context/tech-stack.md`).
+> For **new Spring Boot services**, use `${CLAUDE_PLUGIN_ROOT}/skills/springboot-service-from-template/`.
+> For **new HMCTS Marketplace API specs**, use `${CLAUDE_PLUGIN_ROOT}/skills/springboot-api-from-template/`.
+> Cross-pollinating these patterns into a Spring Boot service is a design regression — the master source for Spring Boot is the HMCTS template (see `${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md`).
 
 # Context Service Guide
 
@@ -24,6 +24,8 @@ Provides a structured walkthrough of any CP context service repository to help d
 ### Step 1: Identify the Context Service
 
 Determine which `cpp-context-*` repo the user is asking about. If they're in a subdirectory, resolve to the repo root.
+
+If the `cp-meta-arch` knowledge base is available (see `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md`), read `components/<repo>/README.md`, `interfaces.md` and `contracts.md` there first — they summarise the service's purpose, boundary, and who consumes it. Then confirm against the repo itself; the code wins where they differ.
 
 ### Step 2: Read Key Files
 

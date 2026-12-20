@@ -26,8 +26,19 @@ the sandbox deployment before this stage executes.
 
 ## Inputs
 - Confirmed green CI build artefact reference
-- context/tech-stack.md (deployment tooling: Helm, Flux, kubectl specifics)
+- ${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md (deployment tooling: Helm, Flux, kubectl specifics)
 - Sandbox environment config (namespace, ingress, secrets reference)
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — environments, deploy estates, runbooks)
+
+## Knowledge base
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. Before deploying, read `<kb>/operations/environments.md` and
+`<kb>/operations/release-and-deployment/deploy-estates.md` for the target estate, and follow the matching
+runbook under `<kb>/operations/runbooks/` for deploy, verification and rollback steps.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
 
 ## Output
 - Deployment confirmation with sandbox URL
@@ -47,7 +58,7 @@ Present the following to the user before deploying:
 **Wait for explicit user confirmation before proceeding.**
 
 ### Step 2 — Deploy to sandbox
-Deploy via the appropriate toolchain per context/tech-stack.md:
+Deploy via the appropriate toolchain per ${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md:
 
 **GitOps (Flux) path:**
 - Update the image tag in the Helm values file for the sandbox overlay
@@ -64,9 +75,14 @@ Record the deployment timestamp and artefact reference.
 Execute the `@smoke`-tagged test scenarios from the feature file against the sandbox URL.
 These are the minimum viability checks — not the full regression suite.
 
+Then run the `@regression` scenarios for the affected journeys listed in the requirements
+"Impact on existing functionality" table, to confirm existing behaviour still works in sandbox.
+If the feature is toggled, run them with the toggle in its default (off) state first, then on.
+
 Report:
-- Scenarios run
+- Scenarios run (new `@smoke` and existing-journey `@regression` separately)
 - Pass / fail per scenario
+- Toggle state(s) tested
 - Sandbox base URL confirmed reachable
 
 ### Step 4 — Accessibility spot-check (UI stories)
@@ -83,6 +99,7 @@ Update `docs/pipeline/deploy-notes.md`:
 - Environment: sandbox / [namespace]
 - Deployed by: Claude deployer agent
 - Smoke tests: PASS ([N] scenarios)
+- Existing-journey regression: PASS ([N] scenarios) — toggle: [off/on/N/A]
 - Sandbox URL: [url]
 - Human approver: [name — to be filled by team]
 ```

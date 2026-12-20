@@ -29,11 +29,12 @@ git clone https://github.com/hmcts/service-hmcts-crime-springboot-template.git
 
 Before walking a user through this skill, load these context files:
 
-- `context/azure-cloud-native.md` — posture and Shared Responsibility Model.
-- `context/azure-sdk-guide.md` — Managed Identity, Key Vault, Service Bus.
-- `context/logging-standards.md` — mandatory JSON logging.
-- `context/tech-stack.md` — version pins.
-- `context/coding-standards.md` — Java/Spring conventions.
+- `${CLAUDE_PLUGIN_ROOT}/context/azure-cloud-native.md` — posture and Shared Responsibility Model.
+- `${CLAUDE_PLUGIN_ROOT}/context/azure-sdk-guide.md` — Managed Identity, Key Vault, Service Bus.
+- `${CLAUDE_PLUGIN_ROOT}/context/logging-standards.md` — mandatory JSON logging.
+- `${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md` — version pins.
+- `${CLAUDE_PLUGIN_ROOT}/context/coding-standards.md` — Java/Spring conventions.
+- `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` — knowledge base router; read `platform/modern-by-default.md` and `platform/mbd-cross-cutting-wiring.md` there for what a Modern by Default service must wire up itself.
 
 ## When to use
 
@@ -65,7 +66,7 @@ touched.
   (`uk.gov.hmcts.cp:api-hmcts-crime-template:X.Y.Z`); the service repo
   replaces it with the coordinate of its own API repo's published artefact.
 
-The rationale is captured in `context/hmcts-standards.md` → "API-first
+The rationale is captured in `${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md` → "API-first
 design". Do not collapse contract and implementation into one repo.
 
 ---
@@ -228,7 +229,7 @@ Read, in this order — do not modify yet:
 - `.github/workflows/` — CI/CD, security scanning, ACR publish.
 - `docs/SpringUpgradev4.md`, `docs/EnvironmentVariables.md`, `docs/JWTFilter.md`, `docs/Logging.md`, `docs/PIPELINE.md` — operational detail.
 
-Confirm these match `context/tech-stack.md`. If they have diverged, trust the template and raise an issue to reconcile tech-stack.md.
+Confirm these match `${CLAUDE_PLUGIN_ROOT}/context/tech-stack.md`. If they have diverged, trust the template and raise an issue to reconcile tech-stack.md.
 
 ### Step 7 — Service identity
 
@@ -285,7 +286,7 @@ Follow `docs/EnvironmentVariables.md` in the template:
 
 - Local dev uses `.env` + `.envrc` with `direnv`. `.env` is gitignored.
 - All runtime configuration is env-driven. No hardcoded endpoints.
-- Managed Identity for Azure service auth — see `context/azure-sdk-guide.md`.
+- Managed Identity for Azure service auth — see `${CLAUDE_PLUGIN_ROOT}/context/azure-sdk-guide.md`.
 - Secrets resolved from Azure Key Vault. No connection strings in `application.yaml`.
 - Server port is `SERVER_PORT` (default `8082`); expose explicitly in Helm values.
 
@@ -334,14 +335,14 @@ curl -i http://localhost:8082/actuator/health/readiness   # expect 200
 curl -i http://localhost:8082/                            # expect RootController response
 ```
 
-Watch stdout and confirm every line is JSON, parseable by `jq`, with `correlationId` and `requestId` in the MDC block. See `context/logging-standards.md`.
+Watch stdout and confirm every line is JSON, parseable by `jq`, with `correlationId` and `requestId` in the MDC block. See `${CLAUDE_PLUGIN_ROOT}/context/logging-standards.md`.
 
 ### Step 15 — ADR any deviation
 
 Any step where the user wants to deviate from what the template provides
 (different logging library, different JDBC driver, different base image,
 bespoke messaging abstraction) requires an ADR before proceeding. Use
-`skills/adr-template.md`.
+`${CLAUDE_PLUGIN_ROOT}/skills/adr-template.md`.
 
 ---
 

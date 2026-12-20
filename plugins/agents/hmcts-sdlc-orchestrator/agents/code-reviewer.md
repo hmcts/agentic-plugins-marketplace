@@ -26,12 +26,23 @@ This is a human gate — a human engineer must approve before the pipeline conti
 
 ## Inputs
 - Feature branch PR via GitHub MCP
-- context/hmcts-standards.md
-- context/coding-standards.md
-- context/azure-cloud-native.md
-- context/logging-standards.md
-- context/azure-sdk-guide.md (if the PR touches any Azure integration)
-- skill: skills/review-checklist.md
+- ${CLAUDE_PLUGIN_ROOT}/context/hmcts-standards.md
+- ${CLAUDE_PLUGIN_ROOT}/context/coding-standards.md
+- ${CLAUDE_PLUGIN_ROOT}/context/azure-cloud-native.md
+- ${CLAUDE_PLUGIN_ROOT}/context/logging-standards.md
+- ${CLAUDE_PLUGIN_ROOT}/context/azure-sdk-guide.md (if the PR touches any Azure integration)
+- skill: ${CLAUDE_PLUGIN_ROOT}/skills/review-checklist.md
+- ${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md (knowledge base router — contract consumers, component notes)
+
+## Knowledge base
+**Read `${CLAUDE_PLUGIN_ROOT}/context/cp-meta-arch.md` first, before any other lookup in the knowledge base.** It says where the
+knowledge base is and sets the rules for using it, including which parts must not be answered from.
+The `cp-meta-arch` knowledge base is read-only, queried not read whole,
+and ranks below source code. When the diff changes an event, command, query, API or schema,
+check `<kb>/components/<repo>/contracts.md` § Consumed by (or `python3 tools/cite.py refs <contract-uri>` from
+the knowledge base root) and name every consumer the change could break in the review report.
+Cite what you use as `cp-meta-arch:<path>` and carry its `confidence:` level through. If the knowledge
+base is not available, say so and continue, marking the affected facts as unverified.
 
 ## Output
 - Review report posted as a PR comment (structured pass/fail per category)
@@ -46,7 +57,7 @@ Pull the full diff for the PR via GitHub MCP. Also load:
 - The test files to understand the contract
 
 ### Step 2 — Run the review checklist
-Work through every item in skill: skills/review-checklist.md.
+Work through every item in skill: ${CLAUDE_PLUGIN_ROOT}/skills/review-checklist.md.
 Mark each item: PASS / FAIL / N/A with a brief note.
 
 ### Step 3 — Deep review areas
@@ -57,6 +68,13 @@ Mark each item: PASS / FAIL / N/A with a brief note.
 - Are edge cases handled?
 - Does an implementation-plan artifact exist at `docs/pipeline/artifacts/`, and does the delivered
   code match it? (No plan artifact is itself a finding.)
+
+**Backward compatibility & conflicts**
+- Compare the diff against the "Compatibility & Conflicts" section of the design — flag any changed event, endpoint, schema, Drools rule, or shared UI component not listed there
+- Event/API changes are additive or versioned; no field removed or renamed in the same release
+- Liquibase changesets are non-destructive (expand/contract) and have rollback
+- Toggled behaviour: toggle-off path preserves existing behaviour and is tested
+- Regression tests for affected journeys exist and were not weakened or deleted in this PR
 
 **Security (HMCTS-specific)**
 - No secrets or credentials in code or comments
