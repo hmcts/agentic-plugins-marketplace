@@ -112,14 +112,16 @@ if [[ "$gate_state" == "rejected" ]]; then
 fi
 
 tmp="$STATE_FILE.tmp.$$"
-jq --arg repo "$repo" --arg branch "$branch" \
+if ! { jq --arg repo "$repo" --arg branch "$branch" \
    --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
    --arg stage "$stage" --arg state "$gate_state" \
    --arg downstream "$downstream" \
    '.repo = $repo | .branch = $branch | .updated = $ts
     | .gates[$stage] = $state
     | reduce ($downstream | split(" ") | .[] | select(length > 0)) as $d (.; .gates[$d] = "pending")' \
-   "$STATE_FILE" >"$tmp" 2>/dev/null && mv "$tmp" "$STATE_FILE" || { rm -f "$tmp"; echo "error: could not update gate state" >&2; exit 74; }
+   "$STATE_FILE" >"$tmp" 2>/dev/null && mv "$tmp" "$STATE_FILE"; }; then
+  rm -f "$tmp"; echo "error: could not update gate state" >&2; exit 74
+fi
 
 # --- 2. telemetry (opt-out-able) ---------------------------------------------
 if [[ "${CPP_HARNESS_TELEMETRY:-on}" != "off" ]]; then
