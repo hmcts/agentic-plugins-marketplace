@@ -107,7 +107,7 @@ If the story produces any HTML output, scaffold in `cpp-ui-e2e`, not in the app 
 4. **Test data** — wire in `@cpp/platform` builders/presets (`npx cpp generate <preset>` for environment priming). Never hand-roll fixtures.
 5. **Accessibility spec** — add or extend `src/specs/axe/<area>.spec.ts` running `@axe-core/webdriverjs` against every new page. Zero violations is the bar (skill: ${CLAUDE_PLUGIN_ROOT}/skills/accessibility-check.md).
 6. **IDAM** — assume specs run under `--idam` in CI; do not add login bypasses.
-7. Flag any component that requires manual WCAG 2.1 AA review (custom focus management, ARIA live regions, keyboard traps).
+7. Flag any component that requires manual WCAG 2.2 AA review (custom focus management, ARIA live regions, keyboard traps).
 
 ### Step 5 — Add contract test stubs
 For any story crossing a service boundary:
@@ -145,3 +145,24 @@ Do not proceed to implementation until the user confirms test specs are approved
 - Contract: required for all inter-service calls — REST Assured + RAML (CQRS) or Pact (MbD)
 - E2E: every user-visible AC has a Protractor spec in `cpp-ui-e2e` registered in `protractor.conf.ts`
 - Regression: every affected journey in the requirements impact table has a `@regression` test; toggled features are tested in both states
+
+---
+
+## Human gate — how this stage ends
+
+You are a sub-agent. When you finish, you return a report to the orchestrator and stop;
+your own "halt" does not stop the pipeline. What stops the pipeline is the gate state, which
+only the user can change, and the `enforce-gate.sh` hook that reads it.
+
+So end your report with exactly this banner, as the last thing you output:
+
+```
+GATE: test-specs — awaiting human review
+Artefact: docs/pipeline/test-specs/<story-id>.feature
+Next step is blocked until the user runs: /gate approve test-specs
+```
+
+Do not summarise what the next stage would produce, do not draft any part of it, and do not
+recommend proceeding. The orchestrator must surface this banner to the user verbatim and
+stop there.
+

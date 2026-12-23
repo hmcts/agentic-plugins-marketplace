@@ -10,7 +10,7 @@ Agents must check against these before producing any artefact or code.
 All services must follow the GDS Service Standard. Key requirements:
 - Understand users and their needs before building
 - Use simple, clear language — Plain English, reading age ≤9
-- Make the service accessible (WCAG 2.1 AA minimum)
+- Make the service accessible (WCAG 2.2 AA minimum)
 - Design for the full journey, including assisted digital
 - Test with real users, including those with access needs
 
@@ -19,7 +19,7 @@ Reference: https://www.gov.uk/service-manual
 ---
 
 ## Accessibility
-- **Standard**: WCAG 2.1 AA — non-negotiable for all user-facing output
+- **Standard**: WCAG 2.2 AA — non-negotiable for all user-facing output
 - **Components**: Use GOV.UK Frontend — do not rebuild what already exists
 - **Testing**: axe-core automated + manual keyboard and screen reader check
 - **Audit**: HMCTS requires an accessibility statement for public-facing services

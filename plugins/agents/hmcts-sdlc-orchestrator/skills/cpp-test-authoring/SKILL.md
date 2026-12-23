@@ -147,7 +147,7 @@ When the test is ready:
 
 - `write-acceptance-criteria` — derive ACs from the story (run first)
 - `generate-bdd-specs` — author the Gherkin feature (UI only)
-- `accessibility-check` — WCAG 2.1 AA on user-facing journeys
+- `accessibility-check` — WCAG 2.2 AA on user-facing journeys
 - `api-contract-check` — RAML / OpenAPI alignment for `*IT.java`
 - `review-pr` — PR review checklist (includes a test-repo section)
 - `pipeline-debug` — CI failure diagnosis
