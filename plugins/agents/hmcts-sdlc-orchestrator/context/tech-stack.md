@@ -162,7 +162,7 @@ Each context repo contains:
 | Internal libs | `@cpp/application`, `@cpp/core`, `@cpp/pdk`, `@cpp/reference-data`, `@cpp/scheduling`, `@cpp/users-groups` | 19.0.2+ |
 | Unit tests | Jest or Jasmine | — |
 | E2E | Playwright (preferred) or Selenium 4, Serenity BDD where applicable | — |
-| Accessibility | axe-core + Playwright; WCAG 2.1 AA mandatory | — |
+| Accessibility | axe-core + Playwright; WCAG 2.2 AA mandatory | — |
 
 Build commands: `npm install`, `npm run start | build | test | lint | ci:test`.
 

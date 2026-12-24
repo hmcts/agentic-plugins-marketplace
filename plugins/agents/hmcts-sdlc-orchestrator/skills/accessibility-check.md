@@ -17,10 +17,10 @@ This overlay adds the HMCTS-specific requirements.
 ## HMCTS-specific additions
 
 ### Policy basis
-WCAG 2.1 AA compliance is required by **HMCTS and GDS standards**. It is non-negotiable for any public-facing service.
+WCAG 2.2 AA compliance is required by **HMCTS and GDS standards**. It is non-negotiable for any public-facing service.
 
 ### GOV.UK / HMCTS component library
-Prefer **GOV.UK Frontend** components — they are pre-tested for WCAG 2.1 AA.
+Prefer **GOV.UK Frontend** components — they are pre-tested for WCAG 2.2 AA.
 
 Do not build custom implementations of any of the following when a GOV.UK Frontend version exists:
 - Buttons

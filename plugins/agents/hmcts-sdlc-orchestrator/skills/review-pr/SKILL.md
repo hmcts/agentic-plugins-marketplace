@@ -70,7 +70,7 @@ Determine the repo type from the directory name and build files:
 - [ ] State management uses ngrx (not component-level state for shared data)
 - [ ] Tests cover component behavior (not just template rendering)
 - [ ] No hardcoded API URLs (use environment configuration)
-- [ ] Accessibility: WCAG 2.1 AA compliance (aria labels, keyboard navigation)
+- [ ] Accessibility: WCAG 2.2 AA compliance (aria labels, keyboard navigation)
 - [ ] Lazy loading for feature modules
 
 #### Terraform Modules
